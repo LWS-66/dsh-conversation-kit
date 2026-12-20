@@ -1,12 +1,13 @@
 # DSH 会话工具箱（dsh-conversation-kit）
 
 [![CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/dsh-conversation-kit.svg?color=cb3837)](https://www.npmjs.com/package/dsh-conversation-kit)
 
 给 DeepSeek Harness 的会话加两件它原生没有的能力：**可恢复的会话回收站**，以及**在同一会话里编辑已发送的消息并重新生成**。
 
 [English](README.md) · [更新日志](CHANGELOG.md) · [安全说明](SECURITY.md) · [第三方致谢](NOTICE.md)
 
-> **状态：0.1.0 — 已公开发布。** 仅针对 DSH Desktop **0.3.0-rc.4** 做过实际验证。源码：[LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit)。问题反馈：[GitHub Issues](https://github.com/LWS-66/dsh-conversation-kit/issues)。
+> **状态：0.1.0 — 已公开发布。** 仅针对 DSH Desktop **0.3.0-rc.4** 做过实际验证。源码：[LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit) · npm：[`dsh-conversation-kit@0.1.0`](https://www.npmjs.com/package/dsh-conversation-kit)。问题反馈：[GitHub Issues](https://github.com/LWS-66/dsh-conversation-kit/issues)。
 
 ![功能示意图：会话移到可恢复的回收站，以及在原会话中编辑已发送的消息](docs/preview.zh.svg)
 
@@ -34,7 +35,7 @@
 
 ## 安装
 
-源码与发布页：[github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit)。克隆后即可从本地目录安装：
+源码与发布页：[github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit)。npm 包：[`dsh-conversation-kit@0.1.0`](https://www.npmjs.com/package/dsh-conversation-kit)。克隆后即可从本地目录安装：
 
 ```sh
 git clone https://github.com/LWS-66/dsh-conversation-kit.git
@@ -186,6 +187,7 @@ DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).a
   - `validateSessionLog` 校验通过、`request/header` 新 series、system prompt 被正确重建。
 - **真实 JSONL 持久化 + 回收站（保留真实 Host Agent）**：`test/trash-integration.test.mjs` 用真实 `@deepseek-ai/dsh-session-persistence-jsonl`、真实 AgentLoop/AgentRegistry/SessionStore 和内存中的 Workspace 服务替身；测试会话通过真实 `ctx.agents.create` 打开并**不调用 `handle.dispose()`**，直接调用 `session.trash`，覆盖：本次 Host 打开过的会话直接删除（不进入 pending）、写句柄归零、Agent/Session 注册摘除、无幽灵会话、恢复后可用真实 `ctx.agents.resume` 重新打开并继续对话、立即永久删除、空会话、运行中拒绝；另覆盖到期保留清理、原项目顺序、归档与置顶状态、投影缓存清理、`api-session/removed`、恢复冲突、损坏条目、路径穿越拒绝。还有一条独立回归：隐藏 writer 接缝时返回 `pending:true`、保留文件与归档门禁，模拟下次 Host 启动后 `processPendingDeletions` 完成搬移并恢复。全部通过。
 - **客户端逻辑**：`test/client-visibility.test.mjs` 验证切点隐藏、多切点、增量 marker、`turn-process` 整轮隐藏、仅匹配本插件 marker 节点、纯文本目标识别；`test/client-ui.test.mjs` 在 jsdom + React 19 下挂载真实组件并验证：删除确认/二次确认、运行中/排队禁用、错误本地化、编辑弹窗直入聚焦编辑器/仅一行范围提示/`Enter` 保存/`Shift+Enter` 换行/提交态/已提交失败提示、回收站列表/恢复/永久删除/清空/损坏条目/空态/加载态/重试、底部入口宽/窄布局、用户消息铅笔按钮的显示与禁用、菜单项和 Toast。
+- **已发布版本**：GitHub [仓库](https://github.com/LWS-66/dsh-conversation-kit) 与 [v0.1.0 Release](https://github.com/LWS-66/dsh-conversation-kit/releases/tag/v0.1.0)；npm [`dsh-conversation-kit@0.1.0`](https://www.npmjs.com/package/dsh-conversation-kit)（`latest`）；GitHub Actions [CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml) 在 Windows 的 Node 22.x / 24.x 上通过。发布用的临时 npm token 已撤销。
 
 ### 尚未完成或未验证
 
@@ -195,7 +197,6 @@ DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).a
 - **点击删除已打开会话的自动化**：Host 侧“保留真实 Agent 后删除/恢复/重新打开”已由自动化覆盖，删除也在真实窗口验收中被实际使用；但 `uiWorkspace.archiveSession` → Host 这条链路没有自动化点击测试。若该组合在真实窗口出现异常，请把 DSH 日志与现象告诉维护者。
 - **搜索索引与真实页面冷恢复**：投影缓存删除已在测试中验证；`session-query-sqlite` 搜索索引由 DSH 在下次查询时自动核对，未做真实搜索端到端验证。编辑切点在真实 loop 的日志/surface 层和 jsdom 组件测试中验证；真实浏览器中的刷新/重连/分页后隐藏表现随视觉验收一起待确认。
 - **POSIX / macOS / 其他 DSH 版本**：未测试。
-- **npm 发布**：尚未发布（本机没有配置 npm 凭据；发布时包名可用）。GitHub 仓库与 Actions 已上线：[仓库](https://github.com/LWS-66/dsh-conversation-kit) · [CI run](https://github.com/LWS-66/dsh-conversation-kit/actions/runs/50614828874)（`windows-latest` 上 Node 22.x 与 24.x 均通过）。
 
 ## 开发与测试
 

@@ -8,6 +8,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 First public release. Verified against DeepSeek Harness Desktop
 **0.3.0-rc.4** only. Repository: <https://github.com/LWS-66/dsh-conversation-kit>.
+npm: <https://www.npmjs.com/package/dsh-conversation-kit>.
 
 ### Added
 

@@ -1,12 +1,13 @@
 # DSH Conversation Kit (`dsh-conversation-kit`)
 
 [![CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/dsh-conversation-kit.svg?color=cb3837)](https://www.npmjs.com/package/dsh-conversation-kit)
 
 Two missing conversation tools for DeepSeek Harness: a **recoverable conversation trash** and **in-place editing of a sent message with regeneration in the same session**.
 
 [中文](README.zh.md) · [Changelog](CHANGELOG.md) · [Security notes](SECURITY.md) · [Third-party notices](NOTICE.md)
 
-> **Status: 0.1.0 — public release.** Verified only against DSH Desktop **0.3.0-rc.4**. Source: [LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit). Report issues at [GitHub Issues](https://github.com/LWS-66/dsh-conversation-kit/issues).
+> **Status: 0.1.0 — public release.** Verified only against DSH Desktop **0.3.0-rc.4**. Source: [LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit) · npm: [`dsh-conversation-kit@0.1.0`](https://www.npmjs.com/package/dsh-conversation-kit). Report issues at [GitHub Issues](https://github.com/LWS-66/dsh-conversation-kit/issues).
 
 ![Feature illustration: a conversation moved to a recoverable trash and a sent message edited in place](docs/preview.svg)
 
@@ -34,7 +35,7 @@ The confirmed plan also includes the **official experimental sidechat** package.
 
 ## Installation
 
-Source code and releases: [github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit). Clone it, then install from the local package directory:
+Source code and releases: [github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit). npm package: [`dsh-conversation-kit@0.1.0`](https://www.npmjs.com/package/dsh-conversation-kit). Clone it, then install from the local package directory:
 
 ```sh
 git clone https://github.com/LWS-66/dsh-conversation-kit.git
@@ -178,6 +179,7 @@ The fixed order is:
 - **Real DSH AgentLoop (not a fake loop):** `test/edit-real-loop.test.mjs` mounts the production `SessionStore`, projections, system prompt, tools, AgentRegistry and AgentLoop with only the model stream replaced by a scripted adapter. It covers editing the last, first and middle message; turn numbers, unchanged session id and raw-log retention; current surface and model requests excluding the old tail; consecutive edits; zero-event rejection of missing/non-text/empty/malformed requests; refusal while generating (`SESSION_BUSY`) and with an active Goal; `validateSessionLog` validity; a new request series and correct system-prompt rebuild.
 - **Real JSONL persistence + trash (real Host Agents retained):** `test/trash-integration.test.mjs` uses the actual `@deepseek-ai/dsh-session-persistence-jsonl` package, real AgentLoop/AgentRegistry/SessionStore and an in-memory Workspace-service stand-in. Sessions are opened through real `ctx.agents.create` and **`handle.dispose()` is never called** before `session.trash`. It covers: deleting a conversation opened in this Host (immediate path, not pending), zero remaining write handles, Agent/Session registrations removed, no ghost live Session, restoring then reopening with real `ctx.agents.resume` and continuing the conversation, immediate permanent deletion, blank session, running refusal; plus retention sweep, project order, archived/pinned state, projection-cache cleanup, `api-session/removed`, restore conflicts, damaged entries and traversal rejection. A separate regression hides the writer seam, asserts `pending:true` with the file and Archive gate kept, then simulates the next Host start and verifies `processPendingDeletions` completes the move and restore. All pass.
 - **Client logic:** `test/client-visibility.test.mjs` covers cut hiding, multiple cuts, incremental markers, whole-turn `turn-process` hiding, marker matching and target classification. `test/client-ui.test.mjs` mounts the real components under jsdom + React 19 and covers delete confirmation/permanent confirmation, busy/queued disablement, localized errors, edit dialog opening directly in the focused editor with one scope line/`Enter` save/`Shift+Enter` newline/submitting/committed-failure copy, trash list/restore/purge/empty/damaged/empty/loading/retry, footer wide/rail layouts, the pencil button and toast actions.
+- **Published release:** GitHub [repository](https://github.com/LWS-66/dsh-conversation-kit) and [v0.1.0 release](https://github.com/LWS-66/dsh-conversation-kit/releases/tag/v0.1.0); npm [`dsh-conversation-kit@0.1.0`](https://www.npmjs.com/package/dsh-conversation-kit) (`latest`); GitHub Actions [CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml) green on Windows with Node 22.x and 24.x. The temporary npm publish token was revoked after publishing.
 
 ### Not yet verified
 
@@ -187,7 +189,6 @@ The fixed order is:
 - **Click-level automation of deleting an opened conversation:** the Host side — real Agent retained, deletion/restore/reopen — is covered by automation, and deletion was exercised in the installed build during real-window review. There is no automated click-level test of the `uiWorkspace.archiveSession` → Host chain inside the DSH UI; if it misbehaves, report the DSH logs and symptoms.
 - **Search index and real-page cold recovery:** projection-cache removal is tested; the `session-query-sqlite` search index relies on DSH’s own reconciliation on the next query and was not exercised end-to-end with a real search. Edit cuts are verified in the real loop’s log/surface layer and in jsdom component tests; actual browser refresh/reconnect/paging behavior remains part of the pending visual review.
 - **POSIX / macOS / other DSH versions:** untested.
-- **npm publication:** not published (no npm credentials are configured on this machine; the package name was available at release time). GitHub repository and Actions are live: [repository](https://github.com/LWS-66/dsh-conversation-kit) · [CI run](https://github.com/LWS-66/dsh-conversation-kit/actions/runs/50614828874) (Node 22.x and 24.x on `windows-latest`, both green).
 
 ## Development and tests
 
