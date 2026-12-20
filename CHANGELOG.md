@@ -35,8 +35,11 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
   - Serialized trash mutations, path/realpath/symlink containment checks and
     strict manifest validation.
 - In-place **Edit and resend** for a sent, text-only user message:
-  - Pencil action in the official user-message actions row; opens a prefilled,
-    accessible editor with the files/Git/commands warning.
+  - Pencil action in the official user-message actions row; opens a compact,
+    focused, prefilled editor. `Enter` (or `Ctrl/⌘+Enter`) saves and resends,
+    `Shift+Enter` inserts a newline, `Esc` cancels. A single short line below
+    the field says files, commands, attachments, Goals and plans are not rolled
+    back.
   - Hides the target message and every later turn from the current Chat view
     and the model context by appending an empty `system/message` surface
     replacement inside the next loop step. The session id, title, project
@@ -73,6 +76,10 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
   conversations can be deleted directly; only running or queued work disables
   the destructive actions and shows its own warning. The confirmation text and
   action buttons are sufficient.
+- Simplified the edit dialog: removed the subtitle, multi-sentence explanation
+  and stacked warning/limits boxes, switched to Enter-to-save with
+  Shift+Enter newline, and kept one concise non-rollback note below the
+  focused editor.
 
 ### Known limitations
 

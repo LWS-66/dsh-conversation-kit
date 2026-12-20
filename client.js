@@ -132,13 +132,10 @@ window.__ModuleLoader__.load({
       'toast.movedCacheWarning': '会话已移出，但投影缓存可能有残留，请查看回收站提示。',
       'toast.deletionPending': '已归档；DSH 下次启动时会完成删除。',
       'edit.title': '编辑并重新发送',
-      'edit.subtitle': '修改这条消息，并从这一点重新生成对话。',
-      'edit.desc': '这条消息及其之后的内容会从当前会话和模型上下文中隐藏，再在同一会话内发送修改后的文本。会话 ID、标题和侧边栏位置保持不变。',
-      'edit.warning': '文件、Git 历史、终端命令、附件、Goal 和计划不会被回滚。',
       'edit.label': '消息',
-      'edit.placeholder': '输入修改后的消息…',
-      'edit.hint': 'Ctrl/⌘+Enter 发送',
-      'edit.limits': '仅支持已完成轮次中的纯文本用户消息；对话需空闲，且不能有活跃 Goal。',
+      'edit.placeholder': '修改这条消息…',
+      'edit.hint': 'Enter 保存并重发 · Shift+Enter 换行',
+      'edit.scopeNote': '仅修改对话；不回滚文件、命令、附件、Goal 或计划。',
       'edit.committedHint': '这段文字已保留在对话中。关闭弹窗后，请在输入框里重新发送。',
       'edit.save': '保存并重新发送',
       'edit.saving': '正在修改…',
@@ -255,13 +252,10 @@ window.__ModuleLoader__.load({
       'toast.movedCacheWarning': 'Conversation moved, but the projection cache may have a leftover record; check the Trash notice.',
       'toast.deletionPending': 'Archived; deletion will finish the next time DSH starts.',
       'edit.title': 'Edit and resend',
-      'edit.subtitle': 'Change this message and regenerate the conversation from this point.',
-      'edit.desc': 'This message and everything after it will be hidden from the conversation and from the model’s context. The edited text is sent again in the same conversation; its ID, title and sidebar position stay the same.',
-      'edit.warning': 'Files, Git history, terminal commands, attachments, goals and plans are not rolled back.',
       'edit.label': 'Message',
-      'edit.placeholder': 'Write your edited message…',
-      'edit.hint': 'Ctrl/⌘+Enter to send',
-      'edit.limits': 'Only text-only messages from completed turns; the conversation must be idle with no active Goal.',
+      'edit.placeholder': 'Edit this message…',
+      'edit.hint': 'Enter to save & resend · Shift+Enter for a new line',
+      'edit.scopeNote': 'Conversation only — files, commands, attachments, Goals and plans are not rolled back.',
       'edit.committedHint': 'This text was kept in the conversation. Close this dialog and send it again from the composer.',
       'edit.save': 'Save and resend',
       'edit.saving': 'Editing…',
@@ -322,6 +316,7 @@ window.__ModuleLoader__.load({
 .ck-textarea:focus{border-color:var(--dsw-alias-brand-primary,#4d8dff);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary,#4d8dff) 24%,transparent);}
 .ck-textarea:disabled{opacity:.65;resize:none;}
 .ck-field-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:5px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);}
+.ck-edit-scope{margin:10px 0 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);}
 .ck-trash-list{display:flex;flex-direction:column;gap:8px;}
 .ck-trash-row{display:flex;align-items:flex-start;gap:12px;padding:12px;border:0.5px solid var(--dsw-alias-border-l1,rgba(127,127,127,.22));border-radius:12px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.06));}
 .ck-trash-glyph{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base,#222));color:var(--dsw-alias-label-secondary);}
@@ -1170,17 +1165,15 @@ window.__ModuleLoader__.load({
       const canSave = !busy && !committed && edit.draft.trim().length > 0
       const error = edit.error ? errorText(edit.error, t, 'edit') : ''
       const body = [
-        h('p', { key: 'desc' }, t('edit.desc')),
-        h('div', { className: 'ck-note ck-note-warn', key: 'warning' }, h(WarningIcon), h('span', null, t('edit.warning'))),
-        h('div', { className: 'ck-note', key: 'limits' }, h('span', null, t('edit.limits'))),
         h('div', { key: 'field' },
           h('label', { className: 'ck-field-label', htmlFor: 'ck-edit-textarea' }, t('edit.label')),
           h('textarea', {
             id: 'ck-edit-textarea',
             className: 'ck-textarea',
             'data-autofocus': true,
+            'aria-describedby': 'ck-edit-hint',
             value: edit.draft,
-            rows: 7,
+            rows: 6,
             maxLength: MAX_DRAFT_CHARS,
             placeholder: t('edit.placeholder'),
             disabled: busy,
@@ -1192,16 +1185,20 @@ window.__ModuleLoader__.load({
               try { event.currentTarget.setSelectionRange(length, length) } catch {}
             },
             onKeyDown: (event) => {
-              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                event.preventDefault()
-                if (canSave) actions.submitEdit()
-              }
+              if (event.key !== 'Enter') return
+              const composing = event.nativeEvent?.isComposing === true || event.isComposing === true || event.keyCode === 229
+              if (composing || event.shiftKey) return
+              event.preventDefault()
+              if (canSave) actions.submitEdit()
             },
           }),
-          h('div', { className: 'ck-field-hint' },
+          h('div', { className: 'ck-field-hint', id: 'ck-edit-hint' },
             h('span', null, committed ? t('edit.committedHint') : t('edit.hint')),
             h('span', null, `${String(edit.draft.length)} / ${String(MAX_DRAFT_CHARS)}`))),
       ]
+      if (!committed) {
+        body.push(h('p', { className: 'ck-edit-scope', key: 'scope' }, t('edit.scopeNote')))
+      }
       if (edit.error) {
         body.push(h('div', { className: 'ck-error', role: 'alert', key: 'error' },
           h('div', { style: { fontWeight: 500, marginBottom: '2px' } }, committed ? t('edit.committedTitle') : t('edit.errorTitle')),
@@ -1215,7 +1212,6 @@ window.__ModuleLoader__.load({
           ]
       return h(Modal, {
         title: t('edit.title'),
-        subtitle: t('edit.subtitle'),
         onClose: actions.closeEdit,
         busy,
         closeLabel: t('common.close'),

@@ -15,7 +15,7 @@
 | 移入回收站 | 侧边栏会话 `⋯` → **删除会话** → **移到回收站** | 会话从侧边栏、工作区引用和投影缓存中移除；原会话目录完整留在 `$DSH_HOME/trash/dsh-conversation-kit/sessions/`，可恢复。 |
 | 永久删除 | **删除会话** → **永久删除…** → 再确认 **永久删除** | 直接删除日志、回收站条目、DSH 引用与投影缓存；不可撤销。 |
 | 会话回收站 | 侧边栏底部 **回收站**（带数量） | 恢复、永久删除单条、清空回收站；损坏条目只能移除。 |
-| 编辑并重新发送 | 用户消息下方的铅笔按钮 → **编辑并重新发送** → **保存并重新发送**（或 `Ctrl+Enter`） | 旧消息及其后所有轮次从当前视图和模型上下文中隐藏；改后的文本作为新消息在原会话里重新生成。**会话 ID、标题、侧边栏位置不变，不是 fork。** |
+| 编辑并重新发送 | 用户消息下方的铅笔按钮 → 直接编辑预填文本 → **保存并重新发送**（或 `Enter`） | 旧消息及其后所有轮次从当前视图和模型上下文中隐藏；改后的文本作为新消息在原会话里重新生成。**会话 ID、标题、侧边栏位置不变，不是 fork。** |
 
 另外，交接方案中的**官方实验包 sidechat** 已单独安装并启用（版本与 DSH 完全匹配的 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4`）。它不属于本仓库代码，本插件没有重写它；安装后可用 `/side`、`Ctrl+Alt+S`、右栏「Side conversation」等官方入口。见[官方 sidechat](#官方-sidechat)。
 
@@ -71,7 +71,7 @@
 ### 编辑并重新发送
 
 1. 把自己的鼠标移到一条**你发送的普通用户消息**上（或聚焦动作行），点击复制/分支按钮旁边的铅笔按钮 **编辑并重新发送**。
-2. 编辑框预填原文。可点 **保存并重新发送**，或按 `Ctrl+Enter`（macOS 为 `⌘+Enter`）。
+2. 点铅笔后直接进入聚焦好的紧凑编辑框，原文已预填、光标在末尾，可直接修改。按 `Enter`（或 `Ctrl/⌘+Enter`）保存并重发，`Shift+Enter` 换行，`Esc` 取消。不再显示成堆的说明框；只在编辑框下方保留一行简短范围提示：“仅修改对话；不回滚文件、命令、附件、Goal 或计划。”
 3. 确认后：
    - 这条消息以及它之后的全部轮次从当前会话与模型上下文中隐藏（不是变暗、不是新会话）。
    - 修改后的文本作为新的用户消息进入**同一个会话**并重新生成。
@@ -86,7 +86,7 @@
 - 会话必须**空闲**（`agent.status === 'idle'` 且 `nextTurn`/`nextStep` 队列为空）。
 - 会话不能有 **active Goal**；请先暂停或清除 Goal。
 - 一次只能有一个编辑操作；同一会话重复点击会被拒绝。
-- **不会回滚文件、Git、终端命令、附件、Goal、计划、todo 或其他副作用。** 弹窗会明确写出这一点。
+- **不会回滚文件、Git、终端命令、附件、Goal、计划、todo 或其他副作用。** 编辑框下方用一行简短提示明确写出（不再用多个提示框重复说明）。
 - 如果替换标记已经写入，但模型请求在接纳新消息前失败，旧上下文仍会保持隐藏；插件会把新文本保留为一条用户消息，并在弹窗/错误提示中如实说明「已改写但未能发出」，不会假装什么都没发生。
 
 ## 配置
@@ -178,7 +178,7 @@ DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).a
   - 生成中拒绝编辑（`SESSION_BUSY`）、active Goal 拒绝；
   - `validateSessionLog` 校验通过、`request/header` 新 series、system prompt 被正确重建。
 - **真实 JSONL 持久化 + 回收站（保留真实 Host Agent）**：`test/trash-integration.test.mjs` 用真实 `@deepseek-ai/dsh-session-persistence-jsonl`、真实 AgentLoop/AgentRegistry/SessionStore 和内存中的 Workspace 服务替身；测试会话通过真实 `ctx.agents.create` 打开并**不调用 `handle.dispose()`**，直接调用 `session.trash`，覆盖：本次 Host 打开过的会话直接删除（不进入 pending）、写句柄归零、Agent/Session 注册摘除、无幽灵会话、恢复后可用真实 `ctx.agents.resume` 重新打开并继续对话、立即永久删除、空会话、运行中拒绝；另覆盖到期保留清理、原项目顺序、归档与置顶状态、投影缓存清理、`api-session/removed`、恢复冲突、损坏条目、路径穿越拒绝。还有一条独立回归：隐藏 writer 接缝时返回 `pending:true`、保留文件与归档门禁，模拟下次 Host 启动后 `processPendingDeletions` 完成搬移并恢复。全部通过。
-- **客户端逻辑**：`test/client-visibility.test.mjs` 验证切点隐藏、多切点、增量 marker、`turn-process` 整轮隐藏、仅匹配本插件 marker 节点、纯文本目标识别；`test/client-ui.test.mjs` 在 jsdom + React 19 下挂载真实组件并验证：删除确认/二次确认、运行中/排队禁用、错误本地化、编辑弹窗预填/警告/`Ctrl+Enter`/提交态/已提交失败提示、回收站列表/恢复/永久删除/清空/损坏条目/空态/加载态/重试、底部入口宽/窄布局、用户消息铅笔按钮的显示与禁用、菜单项和 Toast。
+- **客户端逻辑**：`test/client-visibility.test.mjs` 验证切点隐藏、多切点、增量 marker、`turn-process` 整轮隐藏、仅匹配本插件 marker 节点、纯文本目标识别；`test/client-ui.test.mjs` 在 jsdom + React 19 下挂载真实组件并验证：删除确认/二次确认、运行中/排队禁用、错误本地化、编辑弹窗直入聚焦编辑器/仅一行范围提示/`Enter` 保存/`Shift+Enter` 换行/提交态/已提交失败提示、回收站列表/恢复/永久删除/清空/损坏条目/空态/加载态/重试、底部入口宽/窄布局、用户消息铅笔按钮的显示与禁用、菜单项和 Toast。
 
 ### 尚未完成或未验证
 

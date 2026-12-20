@@ -157,24 +157,39 @@ test('delete dialog does not claim a session with a live Host Agent is open in a
   assert.equal(byText('永久删除…').disabled, false)
 })
 
-test('edit dialog prefills the message, shows the file warning, and submits via button and Ctrl+Enter', async () => {
+test('edit dialog opens straight into the prefilled editor with one concise scope note', async () => {
   const actions = makeActions()
   stores.editStore.set({ requestId: 1, sessionId: 'session-a', messageId: 'm1', originalText: 'hello original', draft: 'hello original', busy: false, error: null })
   await render(React.createElement(components.EditDialog, { actions, t }))
   assert.equal(container.querySelector('.ck-modal-title').textContent, '编辑并重新发送')
   const ta = container.querySelector('textarea')
   assert.equal(ta.value, 'hello original')
-  assert.match(container.textContent, /文件、Git 历史、终端命令/)
-  assert.match(container.textContent, /不会被回滚/)
+  assert.equal(document.activeElement, ta, 'editor is focused immediately')
+  assert.equal(container.querySelectorAll('.ck-note').length, 0, 'no stacked warning blocks')
+  assert.match(container.textContent, /仅修改对话；不回滚文件、命令、附件、Goal 或计划/)
+  assert.doesNotMatch(container.textContent, /从当前会话和模型上下文|仅支持已完成轮次|文件、Git 历史/)
+  assert.match(container.textContent, /Enter 保存并重发 · Shift\+Enter 换行/)
   await click(byText('保存并重新发送'))
   assert.deepEqual(actions.calls.at(-1), ['submitEdit'])
 
-  // Ctrl+Enter on the textarea invokes the save action too.
+  // Enter saves; Shift+Enter must remain available for a newline.
+  const beforeShift = actions.calls.length
+  await act(async () => {
+    ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true }))
+  })
+  assert.equal(actions.calls.length, beforeShift, 'Shift+Enter does not submit')
   const before = actions.calls.length
+  await act(async () => {
+    ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  })
+  assert.ok(actions.calls.length > before && actions.calls.at(-1)[0] === 'submitEdit')
+
+  // Ctrl+Enter (and Cmd+Enter) still invokes the save action too.
+  const beforeCtrl = actions.calls.length
   await act(async () => {
     ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))
   })
-  assert.ok(actions.calls.length > before && actions.calls.at(-1)[0] === 'submitEdit')
+  assert.ok(actions.calls.length > beforeCtrl && actions.calls.at(-1)[0] === 'submitEdit')
 
   // Editing the textarea calls setEditDraft with the new text.
   const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
