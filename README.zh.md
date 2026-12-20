@@ -1,10 +1,12 @@
 # DSH 会话工具箱（dsh-conversation-kit）
 
+[![CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml)
+
 给 DeepSeek Harness 的会话加两件它原生没有的能力：**可恢复的会话回收站**，以及**在同一会话里编辑已发送的消息并重新生成**。
 
 [English](README.md) · [更新日志](CHANGELOG.md) · [安全说明](SECURITY.md) · [第三方致谢](NOTICE.md)
 
-> **状态：0.1.0，待查看/发布审查。** 仅针对 DSH Desktop **0.3.0-rc.4** 做过实际验证；没有发布到 npm，也没有创建 GitHub 仓库。
+> **状态：0.1.0 — 已公开发布。** 仅针对 DSH Desktop **0.3.0-rc.4** 做过实际验证。源码：[LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit)。问题反馈：[GitHub Issues](https://github.com/LWS-66/dsh-conversation-kit/issues)。
 
 ![功能示意图：会话移到可恢复的回收站，以及在原会话中编辑已发送的消息](docs/preview.zh.svg)
 
@@ -32,7 +34,11 @@
 
 ## 安装
 
-本版本从本地目录安装即可，不需要先发布 npm：
+源码与发布页：[github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit)。克隆后即可从本地目录安装：
+
+```sh
+git clone https://github.com/LWS-66/dsh-conversation-kit.git
+```
 
 1. 打开 DSH 的 **插件（Plugins）** 管理页，选择添加本地插件/目录，选中仓库根目录 `dsh-conversation-kit`。
    或通过 Plugin Manager 的 `install_bundle`，`target` 传该目录的绝对路径。
@@ -169,6 +175,7 @@ DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).a
 ### 已在本机验证（DSH Desktop 0.3.0-rc.4，2026-12-20）
 
 - **插件加载**：`dsh-conversation-kit` 的 Host fiber 为 `active`；官方 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4` 已安装且 fiber `active`。Host/Client 槽位在运行中的 Client 注册表可见：`sidebar.workspaces.session.menu.item`、`conversation.chat.user-actions`、`sidebar.footer.action`、`shell.overlay` 均有本插件 occupant。
+- **真实桌面窗口验收**：用户在运行中的 DSH Desktop 窗口实际使用了已安装插件。这次验收暴露了“已打开会话无法删除”的 bug，并促成“其他视图”误导提醒、编辑弹窗提示过多、编辑/删除成功 Toast 冗余等修复。
 - **真实 DSH AgentLoop（非 mock 接口的假 loop）**：`test/edit-real-loop.test.mjs`——真实 `SessionStore`、projection、system prompt、tools、AgentRegistry、AgentLoop、真实 `agent/pre-step`/`agent/request` 生命周期；仅替换模型流为脚本化 adapter。覆盖：
   - 编辑最后一条、首条、中间一条消息；
   - 新 turn 号 (`4`, `5`…)、同一会话 ID、原日志保留旧消息；
@@ -182,13 +189,13 @@ DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).a
 
 ### 尚未完成或未验证
 
-- **真实窗口的像素级/视觉验收和截图**：本环境的桌面 CUA 授权请求超时，未能取得桌面应用访问权，因此没有对运行中的 DSH 窗口做点击/截图级验收，也没有生产截图。仓库中的 `docs/preview*.svg` 是原创示意插画（详情页用），**不是运行截图**。页面外观、浅/深主题与窄侧栏下的最终观感需要用户在桌面端实际查看确认。
+- **截图与正式像素验收**：仓库没有附真实运行截图；`docs/preview*.svg` 是原创示意插画（详情页用），**不是运行截图**。浅/深主题对比度与窄侧栏几何尺寸没有做正式测量。
 - **官方 sidechat 页面内的编辑全流程**：sidechat 已安装并 active；本插件的共用槽位/Chat 包装逻辑预计兼容，但没有在真实 sidechat 标签里完成点击级端到端验收。
 - **真实桌面 profile 上的跨重启恢复**：逻辑已在真实 JSONL 持久化 + 临时目录中验证；但在用户现有 desktop profile 里做重启后再恢复/编辑的整轮验收尚未做，避免触碰用户已有会话。这里的临时目录测试使用独立 `DSH_HOME`，不是 DSH 的 `desktop` profile。
-- **真实桌面窗口里点击删除已打开的会话**：Host 侧“保留真实 Agent 后删除/恢复/重新打开”已由自动化覆盖；但客户端先调用真实 `uiWorkspace.archiveSession` 关闭/归档当前或另一视图、再请求 Host 的整条点击链，仍因桌面 CUA 授权超时未做真实窗口实测。失败时客户端会尝试撤销临时归档。若该组合在真实窗口出现异常，请把 DSH 日志与现象告诉维护者。
+- **点击删除已打开会话的自动化**：Host 侧“保留真实 Agent 后删除/恢复/重新打开”已由自动化覆盖，删除也在真实窗口验收中被实际使用；但 `uiWorkspace.archiveSession` → Host 这条链路没有自动化点击测试。若该组合在真实窗口出现异常，请把 DSH 日志与现象告诉维护者。
 - **搜索索引与真实页面冷恢复**：投影缓存删除已在测试中验证；`session-query-sqlite` 搜索索引由 DSH 在下次查询时自动核对，未做真实搜索端到端验证。编辑切点在真实 loop 的日志/surface 层和 jsdom 组件测试中验证；真实浏览器中的刷新/重连/分页后隐藏表现随视觉验收一起待确认。
 - **POSIX / macOS / 其他 DSH 版本**：未测试。
-- **npm 发布 / GitHub 仓库 / Actions 实际运行**：按用户要求尚未发布；CI 文件只是一份待推送的工作流。
+- **npm 发布**：尚未发布（本机没有配置 npm 凭据；发布时包名可用）。GitHub 仓库与 Actions 已上线：[仓库](https://github.com/LWS-66/dsh-conversation-kit) · [CI run](https://github.com/LWS-66/dsh-conversation-kit/actions/runs/50614828874)（`windows-latest` 上 Node 22.x 与 24.x 均通过）。
 
 ## 开发与测试
 

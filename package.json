@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Recoverable session trash and in-place message editing for DeepSeek Harness.",
   "license": "MIT",
+  "homepage": "https://github.com/LWS-66/dsh-conversation-kit#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LWS-66/dsh-conversation-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/LWS-66/dsh-conversation-kit/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.12.0",

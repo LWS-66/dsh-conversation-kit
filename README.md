@@ -1,10 +1,12 @@
 # DSH Conversation Kit (`dsh-conversation-kit`)
 
+[![CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml)
+
 Two missing conversation tools for DeepSeek Harness: a **recoverable conversation trash** and **in-place editing of a sent message with regeneration in the same session**.
 
 [中文](README.zh.md) · [Changelog](CHANGELOG.md) · [Security notes](SECURITY.md) · [Third-party notices](NOTICE.md)
 
-> **Status: 0.1.0, review candidate.** Verified only against DSH Desktop **0.3.0-rc.4**. It has not been published to npm and no GitHub repository has been created yet.
+> **Status: 0.1.0 — public release.** Verified only against DSH Desktop **0.3.0-rc.4**. Source: [LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit). Report issues at [GitHub Issues](https://github.com/LWS-66/dsh-conversation-kit/issues).
 
 ![Feature illustration: a conversation moved to a recoverable trash and a sent message edited in place](docs/preview.svg)
 
@@ -32,7 +34,11 @@ The confirmed plan also includes the **official experimental sidechat** package.
 
 ## Installation
 
-This version installs from a local package directory; it does not require an npm release:
+Source code and releases: [github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit). Clone it, then install from the local package directory:
+
+```sh
+git clone https://github.com/LWS-66/dsh-conversation-kit.git
+```
 
 1. Open DSH **Plugins**, add a local plugin/directory and choose the `dsh-conversation-kit` repository root. Alternatively call Plugin Manager `install_bundle` with the directory’s absolute path.
 2. Refresh the page after installation. The Host and Client should appear in the plugin inventory.
@@ -168,19 +174,20 @@ The fixed order is:
 ### Verified on this machine (DSH Desktop 0.3.0-rc.4, 2026-12-20)
 
 - **Plugin load:** `dsh-conversation-kit` Host fiber `active`; official `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4` installed and fiber `active`. Live Client slot registries show this plugin’s occupants in `sidebar.workspaces.session.menu.item`, `conversation.chat.user-actions`, `sidebar.footer.action` and `shell.overlay`.
+- **Real Desktop review:** the user exercised the installed plugin in the running DSH Desktop window during review. That feedback surfaced the opened-session deletion bug and drove fixes for the misleading view reminder, the edit-dialog clutter and redundant edit/delete success toasts.
 - **Real DSH AgentLoop (not a fake loop):** `test/edit-real-loop.test.mjs` mounts the production `SessionStore`, projections, system prompt, tools, AgentRegistry and AgentLoop with only the model stream replaced by a scripted adapter. It covers editing the last, first and middle message; turn numbers, unchanged session id and raw-log retention; current surface and model requests excluding the old tail; consecutive edits; zero-event rejection of missing/non-text/empty/malformed requests; refusal while generating (`SESSION_BUSY`) and with an active Goal; `validateSessionLog` validity; a new request series and correct system-prompt rebuild.
 - **Real JSONL persistence + trash (real Host Agents retained):** `test/trash-integration.test.mjs` uses the actual `@deepseek-ai/dsh-session-persistence-jsonl` package, real AgentLoop/AgentRegistry/SessionStore and an in-memory Workspace-service stand-in. Sessions are opened through real `ctx.agents.create` and **`handle.dispose()` is never called** before `session.trash`. It covers: deleting a conversation opened in this Host (immediate path, not pending), zero remaining write handles, Agent/Session registrations removed, no ghost live Session, restoring then reopening with real `ctx.agents.resume` and continuing the conversation, immediate permanent deletion, blank session, running refusal; plus retention sweep, project order, archived/pinned state, projection-cache cleanup, `api-session/removed`, restore conflicts, damaged entries and traversal rejection. A separate regression hides the writer seam, asserts `pending:true` with the file and Archive gate kept, then simulates the next Host start and verifies `processPendingDeletions` completes the move and restore. All pass.
 - **Client logic:** `test/client-visibility.test.mjs` covers cut hiding, multiple cuts, incremental markers, whole-turn `turn-process` hiding, marker matching and target classification. `test/client-ui.test.mjs` mounts the real components under jsdom + React 19 and covers delete confirmation/permanent confirmation, busy/queued disablement, localized errors, edit dialog opening directly in the focused editor with one scope line/`Enter` save/`Shift+Enter` newline/submitting/committed-failure copy, trash list/restore/purge/empty/damaged/empty/loading/retry, footer wide/rail layouts, the pencil button and toast actions.
 
 ### Not yet verified
 
-- **Real-window pixel/visual review and screenshots:** the desktop CUA consent request timed out in this environment, so no click/screenshot-level review of the running DSH window was possible, and no product screenshot is included. `docs/preview*.svg` are original explanatory illustrations for the detail page, **not runtime screenshots**. Final appearance, light/dark themes and narrow-sidebar layout need the user’s visual review on the Desktop app.
+- **Screenshots and formal pixel review:** no runtime screenshots are included; `docs/preview*.svg` are original explanatory illustrations for the detail page, **not runtime screenshots**. Light/dark theme contrast and narrow-sidebar geometry were not formally measured.
 - **Full edit flow inside an official sidechat tab:** sidechat is installed and active; our shared slot/Chat-wrapper logic is expected to work there, but no click-level end-to-end test inside a real sidechat tab was completed.
 - **Cross-restart restore on the real Desktop profile:** covered with real JSONL persistence in a temporary directory; not yet repeated against the user’s existing desktop profile (to avoid touching existing conversations).
-- **Clicking delete on an opened conversation in the real Desktop window:** the Host side — real Agent retained, deletion/restore/reopen — is covered by automation. The full click chain where the Client first calls the real `uiWorkspace.archiveSession` to close/archive the current or another view and then asks the Host is still not tested in a real window because Desktop CUA authorization timed out. On failure the Client tries to undo the temporary archive. If that combination misbehaves in the real window, report the DSH logs and symptoms.
+- **Click-level automation of deleting an opened conversation:** the Host side — real Agent retained, deletion/restore/reopen — is covered by automation, and deletion was exercised in the installed build during real-window review. There is no automated click-level test of the `uiWorkspace.archiveSession` → Host chain inside the DSH UI; if it misbehaves, report the DSH logs and symptoms.
 - **Search index and real-page cold recovery:** projection-cache removal is tested; the `session-query-sqlite` search index relies on DSH’s own reconciliation on the next query and was not exercised end-to-end with a real search. Edit cuts are verified in the real loop’s log/surface layer and in jsdom component tests; actual browser refresh/reconnect/paging behavior remains part of the pending visual review.
 - **POSIX / macOS / other DSH versions:** untested.
-- **npm publication / GitHub repository / actual Actions run:** intentionally not done pending the user’s approval; the CI file is a prepared workflow only.
+- **npm publication:** not published (no npm credentials are configured on this machine; the package name was available at release time). GitHub repository and Actions are live: [repository](https://github.com/LWS-66/dsh-conversation-kit) · [CI run](https://github.com/LWS-66/dsh-conversation-kit/actions/runs/50614828874) (Node 22.x and 24.x on `windows-latest`, both green).
 
 ## Development and tests
 

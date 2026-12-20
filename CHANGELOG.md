@@ -6,8 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [0.1.0] — 2026-12-20
 
-First public-review candidate. Verified against DeepSeek Harness Desktop
-**0.3.0-rc.4** only.
+First public release. Verified against DeepSeek Harness Desktop
+**0.3.0-rc.4** only. Repository: <https://github.com/LWS-66/dsh-conversation-kit>.
 
 ### Added
 
