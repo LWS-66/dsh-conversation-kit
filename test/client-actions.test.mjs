@@ -139,23 +139,23 @@ test('restore warnings and partial empty results become persistent notices and w
   assert.equal(stores.trashStore.get().busy, null)
 })
 
-test('clean restore/empty/purge still get success toasts and clear old notices', async () => {
+test('clean restore keeps its toast; clean empty and purge are silent and clear old notices', async () => {
   stores.trashStore.set({ ...stores.trashStore.get(), open: true, loaded: true, items: [{ entryId: 'e1', corrupt: false }], notice: { kind: 'move-cache-warning' } })
   await actions.restoreEntry('e1')
   assert.equal(stores.trashStore.get().notice, null)
   assert.equal(stores.toastStore.get().key, 'toast.restored')
   assert.equal(stores.toastStore.get().tone, 'success')
 
+  kit.dismissToast()
   routes['trash.empty'] = () => ({ result: { removed: 3, failed: [] } })
   stores.trashStore.set({ ...stores.trashStore.get(), confirm: { kind: 'empty' } })
   await actions.confirmTrashAction()
   assert.equal(stores.trashStore.get().notice, null)
-  assert.equal(stores.toastStore.get().key, 'toast.emptied')
-  assert.equal(stores.toastStore.get().vars.count, 3)
+  assert.equal(stores.toastStore.get(), null, 'emptying successfully needs no success toast')
 
   stores.trashStore.set({ ...stores.trashStore.get(), confirm: { kind: 'purge', entryId: 'e1', title: 'A' } })
   await actions.confirmTrashAction()
-  assert.equal(stores.toastStore.get().key, 'toast.deletedForever')
+  assert.equal(stores.toastStore.get(), null, 'purging successfully needs no success toast')
   assert.equal(stores.trashStore.get().busy, null)
 })
 
@@ -167,7 +167,7 @@ test('moving a live current conversation archives and releases it first; a Host 
   const trashCall = fetchCalls.find((call) => call.path.endsWith('/session.trash'))
   assert.deepEqual(trashCall.body, { sessionId: 's1', permanent: false, prior: { archivedBefore: false, pinnedBefore: true } })
   assert.equal(stores.deleteStore.get(), null)
-  assert.equal(stores.toastStore.get().key, 'toast.moved')
+  assert.equal(stores.toastStore.get(), null, 'moving successfully needs no success toast')
 
   // Rejection path: rollback must unarchive and re-pin.
   kit.dismissToast()
@@ -181,7 +181,7 @@ test('moving a live current conversation archives and releases it first; a Host 
   assert.equal(stores.toastStore.get(), null)
 })
 
-test('a cache-cleanup warning after a successful move is surfaced instead of a clean success toast', async () => {
+test('a cache-cleanup warning after a move is still surfaced as a warning toast', async () => {
   routes['session.trash'] = () => ({ result: { cacheCleared: false } })
   stores.deleteStore.set({
     requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', phase: 'confirm', busy: false, error: null,
@@ -192,6 +192,18 @@ test('a cache-cleanup warning after a successful move is surfaced instead of a c
   assert.equal(stores.trashStore.get().notice.kind, 'move-cache-warning')
   assert.equal(stores.toastStore.get().key, 'toast.movedCacheWarning')
   assert.equal(stores.toastStore.get().tone, 'warning')
+})
+
+test('a successful permanent deletion closes the dialog without a success toast', async () => {
+  stores.deleteStore.set({
+    requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', phase: 'permanent', busy: false, error: null,
+    preview: { sessionId: 's1', title: 'T', workspace: null, live: false, running: false, queued: false, archived: false, pinned: false, sizeBytes: 10, blockCode: null },
+  })
+  await actions.submitDelete()
+  assert.equal(stores.deleteStore.get(), null)
+  assert.equal(stores.toastStore.get(), null, 'permanent deletion needs no success toast')
+  const trashCall = fetchCalls.find((call) => call.path.endsWith('/session.trash'))
+  assert.equal(trashCall.body.permanent, true)
 })
 
 test('a deferred deletion reports pending, not success, and is shown in the trash list', async () => {

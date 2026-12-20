@@ -63,7 +63,7 @@ The official experimental package `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.
    - **Delete permanently** removes one entry after confirmation.
    - **Empty trash** permanently removes all entries after confirmation.
    - A damaged trash entry (missing/invalid manifest) is shown as **Damaged trash entry** and can only be removed; it never breaks the whole panel.
-6. A success toast for Move to Trash includes a **View trash** shortcut.
+6. Successful moves to Trash, permanent deletions and emptying the trash no longer show a Toast; the sidebar and the trash list are the feedback. Only states that need an explanation (deferred deletion, projection-cache warning, partial failure) show a warning toast; the deferred-deletion warning still includes a **View trash** shortcut.
 
 **Restore position rules:** the manifest records the project’s `sessionIds` order at deletion time. Restore places the session before the nearest still-existing successor in that snapshot (or at the project’s front/end if none exists). Pinned state is restored, but the relative order among several pinned sessions may become “most recently pinned first” because DSH’s public `pinSession` only prepends.
 

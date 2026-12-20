@@ -82,6 +82,10 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
   focused editor.
 - Removed the redundant “Message edited and resent” success toast after an
   edit; the updated message and the regenerated reply are visible in place.
+- Removed success toasts after moving a conversation to Trash, permanent
+  deletion, purging a trash entry and emptying the trash. The sidebar and the
+  trash list show the result directly; warning/partial/deferred-outcome toasts
+  remain because they explain something that is not a clean success.
 
 ### Known limitations
 

@@ -381,9 +381,9 @@ test('delete menu item dismisses the menu and opens the delete dialog request', 
 test('toast host reads its store and fires its action', async () => {
   const actions = makeActions()
   let viewTrash = 0
-  stores.toastStore.set({ id: 1, key: 'toast.moved', tone: 'success', action: { labelKey: 'toast.viewTrash', onClick: () => { viewTrash += 1 } } })
+  stores.toastStore.set({ id: 1, key: 'toast.deletionPending', tone: 'warning', action: { labelKey: 'toast.viewTrash', onClick: () => { viewTrash += 1 } } })
   await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /已移到回收站/)
+  assert.match(container.textContent, /已归档；DSH 下次启动时会完成删除/)
   await click(byText('查看回收站'))
   assert.equal(viewTrash, 1)
 })

@@ -121,10 +121,7 @@ window.__ModuleLoader__.load({
       'trash.pendingPermanent': '完成永久删除',
       'trash.retry': '重试',
       'trash.openFromDialog': '打开会话回收站',
-      'toast.moved': '已移到回收站。',
-      'toast.deletedForever': '会话已永久删除。',
       'toast.restored': '会话已恢复。',
-      'toast.emptied': '回收站已清空（{count} 条）。',
       'toast.viewTrash': '查看回收站',
       'toast.restoredPartial': '会话已恢复，但有一些警告。',
       'toast.emptiedPartial': '回收站只清空了一部分，请查看详情。',
@@ -240,10 +237,7 @@ window.__ModuleLoader__.load({
       'trash.pendingPermanent': 'finish permanent deletion',
       'trash.retry': 'Try again',
       'trash.openFromDialog': 'Open Conversation trash',
-      'toast.moved': 'Moved to Trash.',
-      'toast.deletedForever': 'Conversation permanently deleted.',
       'toast.restored': 'Conversation restored.',
-      'toast.emptied': 'Trash emptied ({count} removed).',
       'toast.viewTrash': 'View trash',
       'toast.restoredPartial': 'Conversation restored with warnings.',
       'toast.emptiedPartial': 'The trash was only partly emptied; review the details.',
@@ -1427,11 +1421,6 @@ window.__ModuleLoader__.load({
                 })
               } else {
                 trashStore.set({ ...trashStore.get(), notice: null })
-                showToast({
-                  key: permanent ? 'toast.deletedForever' : 'toast.moved',
-                  tone: 'success',
-                  action: permanent ? null : { labelKey: 'toast.viewTrash', onClick: actions.openTrash },
-                })
               }
               void refreshTrash()
               void ctx.sessions.refresh().catch(() => {})
@@ -1572,12 +1561,10 @@ window.__ModuleLoader__.load({
                   showToast({ key: 'toast.emptiedPartial', tone: 'warning' })
                 } else {
                   trashStore.set({ ...trashStore.get(), busy: null, error: null, notice: null })
-                  showToast({ key: 'toast.emptied', vars: { count: result.removed ?? 0 }, tone: 'success' })
                 }
               } else {
                 await api('trash.purge', { entryId: confirm.entryId })
                 trashStore.set({ ...trashStore.get(), busy: null, error: null, notice: null })
-                showToast({ key: 'toast.deletedForever', tone: 'success' })
               }
               void refreshTrash()
               void ctx.sessions.refresh().catch(() => {})
