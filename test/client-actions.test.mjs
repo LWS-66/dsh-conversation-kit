@@ -214,3 +214,16 @@ test('a deferred deletion reports pending, not success, and is shown in the tras
   assert.equal(stores.trashStore.get().pending[0].title, 'T')
   assert.equal(stores.trashStore.get().items.length, 0)
 })
+
+test('a successful edit closes the editor without showing a success toast', async () => {
+  routes['message.edit'] = () => ({ admitted: true })
+  stores.editStore.set({
+    requestId: 1, sessionId: 's1', messageId: 'm1', originalText: 'old',
+    draft: 'changed', busy: false, error: null,
+  })
+  await actions.submitEdit()
+  assert.equal(stores.editStore.get(), null, 'editor closes after the edit is accepted')
+  assert.equal(stores.toastStore.get(), null, 'no “Message edited and resent” toast is shown')
+  const editCall = fetchCalls.find((call) => call.path.endsWith('/message.edit'))
+  assert.deepEqual(editCall.body, { sessionId: 's1', messageId: 'm1', text: 'changed' })
+})

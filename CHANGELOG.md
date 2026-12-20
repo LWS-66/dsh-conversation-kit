@@ -80,6 +80,8 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
   and stacked warning/limits boxes, switched to Enter-to-save with
   Shift+Enter newline, and kept one concise non-rollback note below the
   focused editor.
+- Removed the redundant “Message edited and resent” success toast after an
+  edit; the updated message and the regenerated reply are visible in place.
 
 ### Known limitations
 

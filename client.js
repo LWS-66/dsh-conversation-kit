@@ -126,7 +126,6 @@ window.__ModuleLoader__.load({
       'toast.restored': '会话已恢复。',
       'toast.emptied': '回收站已清空（{count} 条）。',
       'toast.viewTrash': '查看回收站',
-      'toast.edited': '消息已修改并重新发送。',
       'toast.restoredPartial': '会话已恢复，但有一些警告。',
       'toast.emptiedPartial': '回收站只清空了一部分，请查看详情。',
       'toast.movedCacheWarning': '会话已移出，但投影缓存可能有残留，请查看回收站提示。',
@@ -246,7 +245,6 @@ window.__ModuleLoader__.load({
       'toast.restored': 'Conversation restored.',
       'toast.emptied': 'Trash emptied ({count} removed).',
       'toast.viewTrash': 'View trash',
-      'toast.edited': 'Message edited and resent.',
       'toast.restoredPartial': 'Conversation restored with warnings.',
       'toast.emptiedPartial': 'The trash was only partly emptied; review the details.',
       'toast.movedCacheWarning': 'Conversation moved, but the projection cache may have a leftover record; check the Trash notice.',
@@ -1487,7 +1485,6 @@ window.__ModuleLoader__.load({
             try {
               await api('message.edit', { sessionId: current.sessionId, messageId: current.messageId, text })
               editStore.set(null)
-              showToast({ key: 'toast.edited', tone: 'success' })
             } catch (error) {
               const latest = editStore.get()
               if (latest !== null && latest.requestId === current.requestId) {
