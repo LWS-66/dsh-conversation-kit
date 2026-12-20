@@ -1,0 +1,8 @@
+# DSH Conversation Kit: one Host row and one Client module in the same package.
+- insert:
+    - id: conversation-kit
+      name: 'dsh-conversation-kit'
+      config:
+        # 0 disables automatic cleanup. Positive values are days after which a
+        # trashed session is permanently removed at startup / when the trash opens.
+        trashRetentionDays: 0

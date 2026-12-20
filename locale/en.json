@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Conversation kit",
+    "description": "A recoverable conversation trash and in-place message editing for DeepSeek Harness. Use a conversation's ⋯ menu → Delete conversation to move it to Trash, or permanently delete it after a second confirmation. Open Conversation trash from the sidebar footer to restore, permanently delete, or empty trashed conversations. Use the pencil beside a sent user message → Edit and resend to hide that message and everything after it from the ongoing conversation and model context, then send the edited text in the same conversation with the same id, title and sidebar position. First version edits text-only user messages from completed turns, only while idle; it never rolls back files, Git changes, commands, attachments, goals or plans, and permanent deletion is not a secure erase. Requires DSH 0.3.0-rc.4 (verified); newer versions may change internal APIs it relies on.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,209 @@
+# DSH 会话工具箱（dsh-conversation-kit）
+
+给 DeepSeek Harness 的会话加两件它原生没有的能力：**可恢复的会话回收站**，以及**在同一会话里编辑已发送的消息并重新生成**。
+
+[English](README.md) · [更新日志](CHANGELOG.md) · [安全说明](SECURITY.md) · [第三方致谢](NOTICE.md)
+
+> **状态：0.1.0，待查看/发布审查。** 仅针对 DSH Desktop **0.3.0-rc.4** 做过实际验证；没有发布到 npm，也没有创建 GitHub 仓库。
+
+![功能示意图：会话移到可恢复的回收站，以及在原会话中编辑已发送的消息](docs/preview.zh.svg)
+
+## 它做什么
+
+| 能力 | 入口 | 结果 |
+| --- | --- | --- |
+| 移入回收站 | 侧边栏会话 `⋯` → **删除会话** → **移到回收站** | 会话从侧边栏、工作区引用和投影缓存中移除；原会话目录完整留在 `$DSH_HOME/trash/dsh-conversation-kit/sessions/`，可恢复。 |
+| 永久删除 | **删除会话** → **永久删除…** → 再确认 **永久删除** | 直接删除日志、回收站条目、DSH 引用与投影缓存；不可撤销。 |
+| 会话回收站 | 侧边栏底部 **回收站**（带数量） | 恢复、永久删除单条、清空回收站；损坏条目只能移除。 |
+| 编辑并重新发送 | 用户消息下方的铅笔按钮 → **编辑并重新发送** → **保存并重新发送**（或 `Ctrl+Enter`） | 旧消息及其后所有轮次从当前视图和模型上下文中隐藏；改后的文本作为新消息在原会话里重新生成。**会话 ID、标题、侧边栏位置不变，不是 fork。** |
+
+另外，交接方案中的**官方实验包 sidechat** 已单独安装并启用（版本与 DSH 完全匹配的 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4`）。它不属于本仓库代码，本插件没有重写它；安装后可用 `/side`、`Ctrl+Alt+S`、右栏「Side conversation」等官方入口。见[官方 sidechat](#官方-sidechat)。
+
+## 兼容性（请先读）
+
+| 项目 | 值 |
+| --- | --- |
+| 已实际验证的 DSH | Desktop **0.3.0-rc.4**（`engines.dsh`: `>=0.3.0-rc.4 <0.4.0-0`） |
+| Node.js | `>=22.12.0`（测试使用了 Node 26；DSH Desktop 自带运行时） |
+| 运行时依赖 | 无（Host 只用 Node 内置模块；Client 只通过 DSH 的浏览器模块表 `require('react')`） |
+| 平台 | Windows 11（本机 DSH Desktop）；设计为路径安全而非仅 Windows，但 POSIX 未实机验证 |
+
+**不要因为 `engines.dsh` 范围看起来覆盖 0.3.x 就认为其他版本也已验证。** 本插件用到 DSH rc.4 的几个内部/非长期稳定接缝：`agent/pre-step`、已标记 deprecated 的 `agent/request`、私有的 `uiConversation.views` Chat builder 包装、以及 `sessionProjectionCache` 的内部 `table` 字段。DSH 更新后可能需要同步修改，请先运行测试并用临时 profile 复验。
+
+## 安装
+
+本版本从本地目录安装即可，不需要先发布 npm：
+
+1. 打开 DSH 的 **插件（Plugins）** 管理页，选择添加本地插件/目录，选中仓库根目录 `dsh-conversation-kit`。
+   或通过 Plugin Manager 的 `install_bundle`，`target` 传该目录的绝对路径。
+2. 安装完成后刷新页面。Host 与 Client 应分别出现在插件列表中。
+3. 若同时需要官方 sidechat，请在 **插件** 中安装 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4`（或按官方 README 的 `dsh plugin ... add` 方式），再刷新一次页面。Host 不会把新注册的 projection 推给已连接的旧页面。
+
+卸载：在 **插件** 中移除 `dsh-conversation-kit`。卸载不会删除回收站里的会话文件；重新安装后仍可在回收站看到它们。若要放弃这些数据，请在卸载前清空回收站（或手动删除 `$DSH_HOME/trash/dsh-conversation-kit/`，风险自负）。
+
+### 官方 sidechat
+
+按交接方案，本机已经安装并启用官方实验包 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4`（不是本仓库的依赖或产物）：
+
+- `/side` 命令、`Ctrl+Alt+S`、消息选区「侧边对话」、右栏「Side conversation」标签和来源会话面板的「Side conversations」分区均来自该官方包。
+- 该包会 fork 一条 `origin: 'side'` 的子会话，显示在右栏；这是官方设计，不是本插件的编辑方案。
+- 本插件的编辑入口挂在通用用户消息动作槽与 Chat 可见性层上，理论上同样作用于 sidechat 的 Chat 视图；但**真实页面中的 sidechat 编辑流程未在本环境完成 UI 级验收**（见[验证情况](#验证情况)）。
+
+## 使用
+
+### 删除、回收站与永久删除
+
+1. 在左侧会话行打开 `⋯` 菜单，点 **删除会话**。
+2. 确认框会显示会话标题、所属项目、磁盘占用、状态与提示：
+   - 主按钮 **移到回收站**：可恢复，推荐日常使用。
+   - 次按钮 **永久删除…**：切到更强烈的第二次确认；再点 **永久删除** 才会直接永久删除。
+3. 会话若**正在生成回复**或**有排队消息**，确认按钮会被禁用；请先停止生成或等待完成。若会话还被另一个视图保活，客户端会先尝试关闭/归档它；如果该视图没有释放会话，移动会被拒绝，此时关闭那个视图再试即可。
+4. 如果会话仍被视图保活（**当前正在查看的会话**，或仍开在某个视图里的会话），客户端会先通过 DSH 官方的 archive/navigation 路径关闭/归档它、请求释放会话，再由 Host 移动文件；失败时会尝试撤销这次临时归档。列表行随后消失。
+5. 侧边栏底部的 **回收站**（带数量）打开 **会话回收站**：
+   - **恢复**：把原目录移回原位置，恢复原项目中的相对位置以及删除前的归档/置顶标记。
+   - **永久删除**：二次确认后删除该回收站条目。
+   - **清空回收站**：二次确认后清空全部条目。
+   - 若回收站目录被外部破坏（清单缺失/无效），会显示为「损坏的回收站条目」，只能移除，不会使整个面板崩溃。
+6. 删除成功的 Toast 里有「查看回收站」快捷入口。
+
+**恢复时的位置规则**：原项目还在时，按删除那一刻记录的 `sessionIds` 快照找到目标位置之前最近的、仍存在的后继会话，插到它前面；若没有合适锚点则恢复到末尾/项目首位。置顶只恢复「已置顶」状态，若同时有其他置顶会话，置顶列表内部的先后顺序可能变成最近置顶优先（DSH 的公开 `pinSession` 只支持前插）。
+
+### 编辑并重新发送
+
+1. 把自己的鼠标移到一条**你发送的普通用户消息**上（或聚焦动作行），点击复制/分支按钮旁边的铅笔按钮 **编辑并重新发送**。
+2. 编辑框预填原文。可点 **保存并重新发送**，或按 `Ctrl+Enter`（macOS 为 `⌘+Enter`）。
+3. 确认后：
+   - 这条消息以及它之后的全部轮次从当前会话与模型上下文中隐藏（不是变暗、不是新会话）。
+   - 修改后的文本作为新的用户消息进入**同一个会话**并重新生成。
+   - 会话 ID、标题、侧边栏位置不变；原始日志仍保留旧记录供审计（append-only）。
+   - 旧轮次的隐藏状态来自日志里的替换标记，刷新、重连和分页后仍保持隐藏；不会靠 localStorage。
+4. 若新文本与原文相同，也允许提交——相当于一次「原地重试」。
+
+#### 首版限制（会明确拒绝，不会偷偷降级）
+
+- 只支持**纯文本**的普通用户消息；带图片、文件的消息不显示编辑按钮，Host 也会拒绝。
+- 只支持**开启某个已完成轮次**的那条用户消息；运行中的轮次、排队消息、轮次中途的 steering 消息、Goal 轮等不支持。
+- 会话必须**空闲**（`agent.status === 'idle'` 且 `nextTurn`/`nextStep` 队列为空）。
+- 会话不能有 **active Goal**；请先暂停或清除 Goal。
+- 一次只能有一个编辑操作；同一会话重复点击会被拒绝。
+- **不会回滚文件、Git、终端命令、附件、Goal、计划、todo 或其他副作用。** 弹窗会明确写出这一点。
+- 如果替换标记已经写入，但模型请求在接纳新消息前失败，旧上下文仍会保持隐藏；插件会把新文本保留为一条用户消息，并在弹窗/错误提示中如实说明「已改写但未能发出」，不会假装什么都没发生。
+
+## 配置
+
+在 profile 的 `cordis.patch.yml` 里改 `conversation-kit` 条目（或通过插件配置页，如果当前 DSH 版本显示）：
+
+```yaml
+- id: conversation-kit
+  name: 'dsh-conversation-kit'
+  config:
+    trashRetentionDays: 0   # 默认 0 = 关闭自动清理。>0 时：启动或打开回收站时删除超过 N 天的回收站条目（不可撤销）
+```
+
+- `trashRetentionDays`：整数 `0..3650`。`0` 关闭自动清理（默认，推荐先保持 0）。开启后，超过期限的回收站条目会在**下次 Host 启动**或**用户明确打开/重试会话回收站**时被永久删除，没有额外确认。后台数量刷新、重连和页面重载不会触发清理。
+- 其余行为没有魔法开关；首版故意不提供自动删除已打开会话、自动还原文件等危险选项。
+
+## 数据与安全
+
+- **存储位置**：`$DSH_HOME/trash/dsh-conversation-kit/sessions/<时间戳>-<sessionId>-<随机后缀>/`
+  - `manifest.json`：标题、删除时间、大小、原相对目录、原项目快照、归档/置顶状态等；
+  - `session/`：原会话目录整体搬移（`session.v4.jsonl.zstd` / `session.v4.jsonl` 等）。
+- 移动使用同卷 `rename`；先在 `.staging-*` 目录写清单并搬入会话，再原子改名到最终条目目录。启动时会尽量恢复被崩溃打断的 staging 条目。
+- **接口**：只注册 DSH 已鉴权的同源 `POST /api/conversation-kit/*` 路由；DSH 的 `connection.fetch` exact route 只允许 `owner` principal，并受 DSH 的 Origin/Host/同源检查保护。不监听新端口、不向外发网络请求。
+- **没有 Agent 工具**：模型/子代理不能调用删除、恢复或编辑历史。只有登录桌面端的所有者通过 UI 才能触发。
+- **路径防护**：校验会话 ID 字母表；从 `sessionPersistence.stat()` 拿位置并做真实路径 containment、目录名与 session id 对应、常规文件、拒绝符号链接/junction 逃逸；回收站清单严格校验；所有变更操作串行。
+- **永久删除的范围**：删掉会话目录、回收站条目、DSH 工作区/归档/置顶引用、投影缓存及其文件，并通知列表移除。**不是磁盘取证级安全擦除**；不会动工作区文件、Git、共享附件、备份或其他插件的数据。
+- 更完整的威胁边界与保留数据说明见 [SECURITY.md](SECURITY.md)。
+
+## 实现概览
+
+```text
+index.js                      Host 入口：读取 Config，注册 7 条鉴权 Fetch 路由
+src/host/edit.js              原位编辑状态机、真实循环钩子、surface 替换与失败恢复
+src/host/trash.js             回收站搬移/列出/恢复/永久删除/清空/staging 恢复
+src/host/paths.js             DSH_HOME 路径、ID/清单/相对路径校验
+src/host/config.js            trashRetentionDays 的 standard-schema 校验
+src/host/errors.js            稳定错误码与 HTTP 状态
+client.js                     单个浏览器模块：原生日志可见性层、槽位组件与样式
+locale/*.json                 插件管理器的中英元数据与详情页声明
+docs/DETAIL*.md, preview*.svg 详情页单图；icon.svg 插件图标
+test/                         真实 agent loop、JSONL 回收站、React DOM、可见性单元测试
+```
+
+### 原位编辑为什么不是 fork
+
+DSH 的 `Session` 日志只追加。插件不会改日志文件，也不自己开 turn：
+
+1. `message.edit` 先做零副作用的只读预检：live agent、idle、队列为空、无 active Goal、目标在当前 surface、是普通 `user/message`、纯文本、其 turn 已完成且是轮次的首个输入。
+2. Host 调用 `agent.followup(newMessage)` 让 DSH loop 正常开下一个 turn/step；插件只登记一个会话级操作。
+3. `agent/pre-step` 确认被 claim 的就是这次编辑消息，且没有别的消息混入。
+4. `agent/request` 在 `step/start` 已打开、新用户消息尚未落盘时，追加一条空内容的 `system/message` replace，范围从目标消息到当时 surface 末尾，`sourceEventSeqs` 恰好覆盖被遮蔽的全部节点。随后正常返回；DSH 自带的 system prompt 重建逻辑会修补被替换掉的 system 节点，并因内容代次变化让 request header 以 `reason: 'series'` 开启新请求序列。
+5. loop 随后把改后的 `user/message` 追加到同一日志，调用模型；会话 ID、标题、Workspace 位置与 turn 计数全部继续由 DSH 掌管。
+6. 客户端侧：`uiConversation.events.register` 注册一个只匹配 `conversation-kit-edit:` 前缀替换事件的隐藏节点，带 `{target, marker}` 切点；对 `uiConversation.views` 的 Chat builder 做一个薄包装，把切点 `[target, marker]` 内的节点标成 `visibility: 'hidden'`（这是 DSH Chat builder 本身就支持的官方节点可见性语义），从而一起退出 Turn 导航、分组与时间线。被撤回的 `turn-process` 汇总节点也会整轮隐藏。
+
+旧的原文依然在 append-only 原始日志里，只是不再属于当前 surface/模型上下文。因此「隐藏」不是删除；日志审计/导出仍能看到旧记录。
+
+### 回收站为什么能恢复
+
+- 移动前保存目标项目的 `sessionIds` 顺序快照、原归档/置顶状态、原会话相对目录。
+- 移动后通过 `workspaceRegistry` 的公开方法（`Workspace.detachSession`、`unpinSession`、`unarchiveSession`）清理引用，从不手改 `workspace.json`。
+- 清除 `sessionProjectionCache` 的内存表项与磁盘文件（并留足最长 ~600ms 的复删窗口，防止 `session/disposed` 的最终 checkpoint 在删除后又写回）。
+- 恢复时检查目标 ID/目录不冲突，移回原位置，重新 `attachSession` + `insertSessionBefore`，再按原样恢复归档或置顶，尝试通知 `api-session/added`。客户端还会刷新会话列表。
+
+## 验证情况
+
+### 已在本机验证（DSH Desktop 0.3.0-rc.4，2026-12-20）
+
+- **插件加载**：`dsh-conversation-kit` 的 Host fiber 为 `active`；官方 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4` 已安装且 fiber `active`。Host/Client 槽位在运行中的 Client 注册表可见：`sidebar.workspaces.session.menu.item`、`conversation.chat.user-actions`、`sidebar.footer.action`、`shell.overlay` 均有本插件 occupant。
+- **真实 DSH AgentLoop（非 mock 接口的假 loop）**：`test/edit-real-loop.test.mjs`——真实 `SessionStore`、projection、system prompt、tools、AgentRegistry、AgentLoop、真实 `agent/pre-step`/`agent/request` 生命周期；仅替换模型流为脚本化 adapter。覆盖：
+  - 编辑最后一条、首条、中间一条消息；
+  - 新 turn 号 (`4`, `5`…)、同一会话 ID、原日志保留旧消息；
+  - 当前 surface 仅保留改后的消息，模型请求里不再出现旧消息与其后所有轮次；
+  - 连续第二次编辑且切点叠加；
+  - 目标/图片/空文本/非法请求零事件拒绝；
+  - 生成中拒绝编辑（`SESSION_BUSY`）、active Goal 拒绝；
+  - `validateSessionLog` 校验通过、`request/header` 新 series、system prompt 被正确重建。
+- **真实 JSONL 持久化 + 回收站**：`test/trash-integration.test.mjs` 用真实 `@deepseek-ai/dsh-session-persistence-jsonl` 和内存中的 Workspace 服务替身覆盖：移动/列表/恢复/永久删除/清空、立即永久删除、到期保留清理、原项目顺序、归档与置顶状态、投影缓存清理、`api-session/removed`、恢复冲突、损坏条目、空会话、运行中拒绝、路径穿越拒绝。全部通过。
+- **客户端逻辑**：`test/client-visibility.test.mjs` 验证切点隐藏、多切点、增量 marker、`turn-process` 整轮隐藏、仅匹配本插件 marker 节点、纯文本目标识别；`test/client-ui.test.mjs` 在 jsdom + React 19 下挂载真实组件并验证：删除确认/二次确认、运行中/排队禁用、错误本地化、编辑弹窗预填/警告/`Ctrl+Enter`/提交态/已提交失败提示、回收站列表/恢复/永久删除/清空/损坏条目/空态/加载态/重试、底部入口宽/窄布局、用户消息铅笔按钮的显示与禁用、菜单项和 Toast。
+
+### 尚未完成或未验证
+
+- **真实窗口的像素级/视觉验收和截图**：本环境的桌面 CUA 授权请求超时，未能取得桌面应用访问权，因此没有对运行中的 DSH 窗口做点击/截图级验收，也没有生产截图。仓库中的 `docs/preview*.svg` 是原创示意插画（详情页用），**不是运行截图**。页面外观、浅/深主题与窄侧栏下的最终观感需要用户在桌面端实际查看确认。
+- **官方 sidechat 页面内的编辑全流程**：sidechat 已安装并 active；本插件的共用槽位/Chat 包装逻辑预计兼容，但没有在真实 sidechat 标签里完成点击级端到端验收。
+- **真实桌面 profile 上的跨重启恢复**：逻辑已在真实 JSONL 持久化 + 临时目录中验证；但在用户现有 desktop profile 里做重启后再恢复/编辑的整轮验收尚未做，避免触碰用户已有会话。这里的临时目录测试使用独立 `DSH_HOME`，不是 DSH 的 `desktop` profile。
+- **删除仍被视图保活的会话（含当前会话）**：客户端会调用 `uiWorkspace.archiveSession` 关闭/归档视图再请求 Host 移动；这条组合路径由真实 `uiWorkspace` 提供，未有桌面点击级实测。若失败，会尝试撤销临时归档。已关闭会话与回收站流程已由上述自动化覆盖。
+- **POSIX / macOS / 其他 DSH 版本**：未测试。
+- **npm 发布 / GitHub 仓库 / Actions 实际运行**：按用户要求尚未发布；CI 文件只是一份待推送的工作流。
+
+## 开发与测试
+
+```sh
+cd dsh-conversation-kit
+npm ci
+npm test
+```
+
+`npm test` 使用 Node 内置 `node:test`，不需要构建步骤：
+
+- `test/edit-real-loop.test.mjs`：真实 DSH 0.3.0-rc.4 AgentLoop 下的编辑测试；
+- `test/trash-integration.test.mjs`：真实 JSONL 持久化 + 回收站生命周期；
+- `test/client-visibility.test.mjs`：编辑切点隐藏包装与 marker 节点；
+- `test/client-ui.test.mjs`：jsdom + React 19 真实组件交互；
+- `test/client-actions.test.mjs`：客户端 action 状态机与模拟同源 API（回收站警告/部分失败提示、归档释放与回滚）；
+- 其余纯模块测试覆盖配置、路径/清单校验等。
+
+`npm test` 会在系统临时目录建独立 `DSH_HOME`，不会读写你的真实会话或回收站。
+
+## 已知限制（汇总）
+
+- DSH 0.3.0-rc.4 专用；升级 DSH 可能破坏内部接缝。
+- 编辑只针对纯文本、已完成轮次的首个普通用户消息；图片/附件/steering/运行中/Goal 活跃时拒绝。
+- 编辑不回滚文件、Git、终端命令、附件、Goal、计划、todo 或其他副作用；不改标题/ID/位置，因此也不会"清理"旧标题。
+- 原始日志仍在，编辑不是抹除历史；永久删除不是安全擦除。依赖原始日志全量折叠的全局用量/统计、导出与审计视图可能仍包含被隐藏轮次的数据；当前会话视图、Turn 导航和模型上下文不会包含它们。
+- 置顶条目恢复时内部排序可能不保真（归档/置顶状态本身会恢复）。
+- 自动清理默认关闭；开启后到期条目会无确认永久删除。
+- 官方 sidechat 仍是实验性官方包；其本身的限制见其 npm README。
+
+## 许可与致谢
+
+原创实现，MIT 许可。第三方社区项目的设计启发与许可提示见 [NOTICE.md](NOTICE.md) 与 [LICENSE](LICENSE)。
