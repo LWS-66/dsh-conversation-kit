@@ -22,6 +22,22 @@
 
 另外，交接方案中的**官方实验包 sidechat** 已单独安装并启用（版本与 DSH 完全匹配的 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4`）。它不属于本仓库代码，本插件没有重写它；安装后可用 `/side`、`Ctrl+Alt+S`、右栏「Side conversation」等官方入口。见[官方 sidechat](#官方-sidechat)。
 
+## 实际运行截图（DSH Desktop）
+
+以下截图由安装后的 0.1.0 最终版本在真实 DSH Desktop 0.3.0-rc.4 窗口中截取（2026-12-20，中文界面；仅使用临时演示会话，未包含个人对话；已裁切到插件界面）。`docs/preview*.svg` 仍是插件详情页使用的原创示意插画。
+
+**编辑并重新发送 — 已聚焦的紧凑编辑器**
+
+![编辑弹窗](docs/screenshots/edit-dialog.png)
+
+**移到回收站 — 确认框**
+
+![删除确认框](docs/screenshots/delete-confirm.png)
+
+**会话回收站 — 恢复、永久删除、清空回收站**
+
+![会话回收站](docs/screenshots/trash-panel.png)
+
 ## 兼容性（请先读）
 
 | 项目 | 值 |
@@ -177,6 +193,7 @@ DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).a
 
 - **插件加载**：`dsh-conversation-kit` 的 Host fiber 为 `active`；官方 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4` 已安装且 fiber `active`。Host/Client 槽位在运行中的 Client 注册表可见：`sidebar.workspaces.session.menu.item`、`conversation.chat.user-actions`、`sidebar.footer.action`、`shell.overlay` 均有本插件 occupant。
 - **真实桌面窗口验收**：用户在运行中的 DSH Desktop 窗口实际使用了已安装插件。这次验收暴露了“已打开会话无法删除”的 bug，并促成“其他视图”误导提醒、编辑弹窗提示过多、编辑/删除成功 Toast 冗余等修复。
+- **真实界面截图**：由安装后的最终版本在运行中的 DSH Desktop 窗口截取（`docs/screenshots/edit-dialog.png`、`delete-confirm.png`、`trash-panel.png`）。演示会话是临时创建的；截图过程中没有改动目标样本会话的数据。
 - **真实 DSH AgentLoop（非 mock 接口的假 loop）**：`test/edit-real-loop.test.mjs`——真实 `SessionStore`、projection、system prompt、tools、AgentRegistry、AgentLoop、真实 `agent/pre-step`/`agent/request` 生命周期；仅替换模型流为脚本化 adapter。覆盖：
   - 编辑最后一条、首条、中间一条消息；
   - 新 turn 号 (`4`, `5`…)、同一会话 ID、原日志保留旧消息；
@@ -191,7 +208,7 @@ DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).a
 
 ### 尚未完成或未验证
 
-- **截图与正式像素验收**：仓库没有附真实运行截图；`docs/preview*.svg` 是原创示意插画（详情页用），**不是运行截图**。浅/深主题对比度与窄侧栏几何尺寸没有做正式测量。
+- **正式像素验收**：已附真实运行截图，但浅/深主题对比度与窄侧栏几何尺寸没有做正式测量；截图仅展示中文界面与默认主题。`docs/preview*.svg` 仍是原创示意插画，**不是运行截图**。
 - **官方 sidechat 页面内的编辑全流程**：sidechat 已安装并 active；本插件的共用槽位/Chat 包装逻辑预计兼容，但没有在真实 sidechat 标签里完成点击级端到端验收。
 - **真实桌面 profile 上的跨重启恢复**：逻辑已在真实 JSONL 持久化 + 临时目录中验证；但在用户现有 desktop profile 里做重启后再恢复/编辑的整轮验收尚未做，避免触碰用户已有会话。这里的临时目录测试使用独立 `DSH_HOME`，不是 DSH 的 `desktop` profile。
 - **点击删除已打开会话的自动化**：Host 侧“保留真实 Agent 后删除/恢复/重新打开”已由自动化覆盖，删除也在真实窗口验收中被实际使用；但 `uiWorkspace.archiveSession` → Host 这条链路没有自动化点击测试。若该组合在真实窗口出现异常，请把 DSH 日志与现象告诉维护者。

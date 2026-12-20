@@ -61,6 +61,9 @@ npm: <https://www.npmjs.com/package/dsh-conversation-kit>.
   - Automated tests against the real DSH 0.3.0-rc.4 agent loop, real JSONL
     session persistence, the real workspace-registry surface and React DOM.
   - GitHub Actions CI, MIT license, security notes and changelog.
+  - Real DSH Desktop screenshots (Chinese locale) for the compact edit dialog,
+    Move-to-Trash confirmation and Conversation trash panel under
+    `docs/screenshots/`.
 
 ### Fixed
 

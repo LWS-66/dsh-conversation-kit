@@ -22,6 +22,22 @@ Two missing conversation tools for DeepSeek Harness: a **recoverable conversatio
 
 The confirmed plan also includes the **official experimental sidechat** package. It is installed separately in this environment (`@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4`, exactly matching DSH). It is not part of this repository and has not been rewritten; it provides `/side`, `Ctrl+Alt+S`, right-sidebar tabs, selection actions and the source session’s **Side conversations** section. See [Official sidechat](#official-sidechat).
 
+## Screenshots — real DSH Desktop UI
+
+Captured from the installed 0.1.0 build in a real DSH Desktop 0.3.0-rc.4 window on 2026-12-20 (Chinese locale; disposable demo conversation only; cropped to the plugin UI). `docs/preview*.svg` remains the explanatory illustration used by the plugin detail page.
+
+**Edit and resend — focused compact editor**
+
+![Edit dialog](docs/screenshots/edit-dialog.png)
+
+**Move to Trash — confirmation**
+
+![Delete confirmation](docs/screenshots/delete-confirm.png)
+
+**Conversation trash — restore, delete permanently, empty trash**
+
+![Conversation trash](docs/screenshots/trash-panel.png)
+
 ## Compatibility — read first
 
 | Item | Value |
@@ -176,6 +192,7 @@ The fixed order is:
 
 - **Plugin load:** `dsh-conversation-kit` Host fiber `active`; official `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4` installed and fiber `active`. Live Client slot registries show this plugin’s occupants in `sidebar.workspaces.session.menu.item`, `conversation.chat.user-actions`, `sidebar.footer.action` and `shell.overlay`.
 - **Real Desktop review:** the user exercised the installed plugin in the running DSH Desktop window during review. That feedback surfaced the opened-session deletion bug and drove fixes for the misleading view reminder, the edit-dialog clutter and redundant edit/delete success toasts.
+- **Real UI screenshots:** captured from the installed build in the running DSH Desktop window (`docs/screenshots/edit-dialog.png`, `delete-confirm.png`, `trash-panel.png`). The demo conversation was disposable; target-session data was not modified while capturing.
 - **Real DSH AgentLoop (not a fake loop):** `test/edit-real-loop.test.mjs` mounts the production `SessionStore`, projections, system prompt, tools, AgentRegistry and AgentLoop with only the model stream replaced by a scripted adapter. It covers editing the last, first and middle message; turn numbers, unchanged session id and raw-log retention; current surface and model requests excluding the old tail; consecutive edits; zero-event rejection of missing/non-text/empty/malformed requests; refusal while generating (`SESSION_BUSY`) and with an active Goal; `validateSessionLog` validity; a new request series and correct system-prompt rebuild.
 - **Real JSONL persistence + trash (real Host Agents retained):** `test/trash-integration.test.mjs` uses the actual `@deepseek-ai/dsh-session-persistence-jsonl` package, real AgentLoop/AgentRegistry/SessionStore and an in-memory Workspace-service stand-in. Sessions are opened through real `ctx.agents.create` and **`handle.dispose()` is never called** before `session.trash`. It covers: deleting a conversation opened in this Host (immediate path, not pending), zero remaining write handles, Agent/Session registrations removed, no ghost live Session, restoring then reopening with real `ctx.agents.resume` and continuing the conversation, immediate permanent deletion, blank session, running refusal; plus retention sweep, project order, archived/pinned state, projection-cache cleanup, `api-session/removed`, restore conflicts, damaged entries and traversal rejection. A separate regression hides the writer seam, asserts `pending:true` with the file and Archive gate kept, then simulates the next Host start and verifies `processPendingDeletions` completes the move and restore. All pass.
 - **Client logic:** `test/client-visibility.test.mjs` covers cut hiding, multiple cuts, incremental markers, whole-turn `turn-process` hiding, marker matching and target classification. `test/client-ui.test.mjs` mounts the real components under jsdom + React 19 and covers delete confirmation/permanent confirmation, busy/queued disablement, localized errors, edit dialog opening directly in the focused editor with one scope line/`Enter` save/`Shift+Enter` newline/submitting/committed-failure copy, trash list/restore/purge/empty/damaged/empty/loading/retry, footer wide/rail layouts, the pencil button and toast actions.
@@ -183,7 +200,7 @@ The fixed order is:
 
 ### Not yet verified
 
-- **Screenshots and formal pixel review:** no runtime screenshots are included; `docs/preview*.svg` are original explanatory illustrations for the detail page, **not runtime screenshots**. Light/dark theme contrast and narrow-sidebar geometry were not formally measured.
+- **Formal pixel review:** real screenshots are included, but light/dark theme contrast and narrow-sidebar geometry were not formally measured. The screenshots show the Chinese locale and default theme only; `docs/preview*.svg` remain explanatory illustrations, **not runtime screenshots**.
 - **Full edit flow inside an official sidechat tab:** sidechat is installed and active; our shared slot/Chat-wrapper logic is expected to work there, but no click-level end-to-end test inside a real sidechat tab was completed.
 - **Cross-restart restore on the real Desktop profile:** covered with real JSONL persistence in a temporary directory; not yet repeated against the user’s existing desktop profile (to avoid touching existing conversations).
 - **Click-level automation of deleting an opened conversation:** the Host side — real Agent retained, deletion/restore/reopen — is covered by automation, and deletion was exercised in the installed build during real-window review. There is no automated click-level test of the `uiWorkspace.archiveSession` → Host chain inside the DSH UI; if it misbehaves, report the DSH logs and symptoms.
