@@ -47,7 +47,6 @@ function makeActions() {
   }
   return {
     calls,
-    isCurrentSession: () => false,
     openDelete: record('openDelete'), closeDelete: record('closeDelete'), retryDeletePreview: record('retryDeletePreview'), setDeletePhase: record('setDeletePhase'), submitDelete: record('submitDelete'),
     openEdit: record('openEdit'), closeEdit: record('closeEdit'), setEditDraft: record('setEditDraft'), submitEdit: record('submitEdit'),
     openTrash: record('openTrash'), closeTrash: record('closeTrash'), retryTrash: record('retryTrash'), requestPurge: record('requestPurge'),
@@ -141,6 +140,21 @@ test('delete dialog blocks running/queued sessions and localizes busy errors', a
   assert.match(container.textContent, /仍在工作/)
   await click(byText('重试'))
   assert.deepEqual(actions.calls.at(-1), ['retryDeletePreview'])
+})
+
+test('delete dialog does not claim a session with a live Host Agent is open in another view', async () => {
+  const actions = makeActions()
+  stores.deleteStore.set({
+    requestId: 4, sessionId: 'session-a', displayTitle: 'Trip planning', status: 'ready',
+    preview: { ...preview, live: true, running: false, queued: false }, phase: 'confirm', busy: false, error: null,
+  })
+  await render(React.createElement(components.DeleteDialog, { actions, t }))
+  assert.doesNotMatch(container.textContent, /其他视图|另一个视图|当前查看|还在一个视图|关闭这个视图/)
+  assert.doesNotMatch(container.textContent, /another view|currently viewing|still open|close (?:that|this) view/i)
+  assert.equal(container.querySelector('.ck-note-warn'), null, 'an in-memory Agent is not a warning condition')
+  assert.match(container.textContent, /之后可以在「会话回收站」里恢复/)
+  assert.equal(byText('移到回收站').disabled, false)
+  assert.equal(byText('永久删除…').disabled, false)
 })
 
 test('edit dialog prefills the message, shows the file warning, and submits via button and Ctrl+Enter', async () => {

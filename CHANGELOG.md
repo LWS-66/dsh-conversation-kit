@@ -67,6 +67,12 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
   `ctx.agents.get(id)` to disappear could never succeed. The deletion flow now
   does not use Agent disposal as a precondition; it closes the writer safely
   and fences the live registrations, with an archive+pending fallback.
+- Removed the misleading “still open in another view” reminder from the delete
+  confirmation. A live Host Agent means the conversation was opened in this
+  Host at some point; it does not prove that another view is open. Idle
+  conversations can be deleted directly; only running or queued work disables
+  the destructive actions and shows its own warning. The confirmation text and
+  action buttons are sufficient.
 
 ### Known limitations
 

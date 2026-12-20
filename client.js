@@ -42,8 +42,6 @@ window.__ModuleLoader__.load({
       'delete.permanentDesc': '这会删除会话日志、DSH 投影缓存和工作区引用。操作不可撤销，也不等同于安全擦除。',
       'delete.permanentExtra': '工作区文件、Git 历史、终端命令、附件、Goal 和计划不会被改动。',
       'delete.keepNote': '移入的会话会留在回收站，直到你恢复、永久删除，或启用的保留期限将其清理。',
-      'delete.currentNote': '这是你当前查看的会话。移到回收站前会先关闭这个视图。',
-      'delete.openNote': '这条会话还在其他视图中打开。移到回收站前会先关闭那个视图。',
       'delete.runningNote': '这条会话仍在生成回复。请先停止生成，再试一次。',
       'delete.queuedNote': '这条会话还有排队中的消息。请先等待它们完成或清空队列。',
       'delete.unsafeNote': '无法安全定位这条会话的存储位置，因此不能在这里删除；未改动任何内容。',
@@ -167,8 +165,6 @@ window.__ModuleLoader__.load({
       'delete.permanentDesc': 'This removes the conversation log, DSH projection cache and workspace references. It cannot be undone, and it is not a secure erase.',
       'delete.permanentExtra': 'Workspace files, Git history, terminal commands, attachments, goals and plans are not changed.',
       'delete.keepNote': 'Moved conversations stay in the trash until you restore them, permanently delete them, or an enabled retention period removes them.',
-      'delete.currentNote': 'This is the conversation you are viewing. Moving it to Trash closes this view first.',
-      'delete.openNote': 'This conversation is still open in another view. Moving it to Trash closes that view first.',
       'delete.runningNote': 'This conversation is still generating. Stop it first, then try again.',
       'delete.queuedNote': 'This conversation has queued messages. Wait for them or clear the queue first.',
       'delete.unsafeNote': 'This conversation’s stored location could not be safely verified, so it cannot be deleted here. Nothing was changed.',
@@ -1008,8 +1004,6 @@ window.__ModuleLoader__.load({
           body.push(h('div', { className: 'ck-note', key: 'keep' }, h(RestoreIcon), h('span', null, t('delete.keepNote'))))
           if (preview.running) body.push(h('div', { className: 'ck-note ck-note-warn', key: 'running' }, h(WarningIcon), h('span', null, t('delete.runningNote'))))
           else if (preview.queued) body.push(h('div', { className: 'ck-note ck-note-warn', key: 'queued' }, h(WarningIcon), h('span', null, t('delete.queuedNote'))))
-          else if (preview.live && actions.isCurrentSession(dialog.sessionId)) body.push(h('div', { className: 'ck-note ck-note-warn', key: 'current' }, h(WarningIcon), h('span', null, t('delete.currentNote'))))
-          else if (preview.live) body.push(h('div', { className: 'ck-note ck-note-warn', key: 'open' }, h(WarningIcon), h('span', null, t('delete.openNote'))))
           if (unsafe) body.push(h('div', { className: 'ck-note ck-note-warn', key: 'unsafe' }, h(WarningIcon), h('span', null, t('delete.unsafeNote'))))
         } else {
           body.push(h('div', { className: 'ck-note ck-note-danger', key: 'perm' }, h(WarningIcon), h('span', null, t('delete.permanentDesc'))))
@@ -1354,17 +1348,11 @@ window.__ModuleLoader__.load({
         void (async () => {
           try {
             const res = await api('trash.list', {})
-            trashStore.set({ ...trashStore.get(), items: res.items ?? [], totalBytes: res.totalBytes ?? 0, corrupt: res.corrupt ?? 0, loaded: true })
+            trashStore.set({ ...trashStore.get(), items: res.items ?? [], pending: Array.isArray(res.pending) ? res.pending : [], totalBytes: res.totalBytes ?? 0, corrupt: res.corrupt ?? 0, loaded: true })
           } catch {}
         })()
 
         const actions = {
-          isCurrentSession(sessionId) {
-            try {
-              return [...document.querySelectorAll('[data-conversation-session]')]
-                .some((element) => element.getAttribute('data-conversation-session') === sessionId)
-            } catch { return false }
-          },
           openDelete(sessionId, displayTitle) {
             const requestId = ++deleteRequestSeq
             deleteStore.set({ requestId, sessionId, displayTitle: displayTitle ?? '', status: 'loading', preview: null, phase: 'confirm', busy: false, error: null })
