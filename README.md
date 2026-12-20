@@ -164,6 +164,7 @@ The old text remains in the append-only raw log; it is simply no longer part of 
 - **Full edit flow inside an official sidechat tab:** sidechat is installed and active; our shared slot/Chat-wrapper logic is expected to work there, but no click-level end-to-end test inside a real sidechat tab was completed.
 - **Cross-restart restore on the real Desktop profile:** covered with real JSONL persistence in a temporary directory; not yet repeated against the user’s existing desktop profile (to avoid touching existing conversations).
 - **Deleting a conversation still retained by a view (including the current one):** the Client calls `uiWorkspace.archiveSession` to close/archive it before the Host moves the files. The real `uiWorkspace` supplies this path, but no Desktop click-level test was run. Closed-session and trash flows are covered by automation.
+- **Search index and real-page cold recovery:** projection-cache removal is tested; the `session-query-sqlite` search index relies on DSH’s own reconciliation on the next query and was not exercised end-to-end with a real search. Edit cuts are verified in the real loop’s log/surface layer and in jsdom component tests; actual browser refresh/reconnect/paging behavior remains part of the pending visual review.
 - **POSIX / macOS / other DSH versions:** untested.
 - **npm publication / GitHub repository / actual Actions run:** intentionally not done pending the user’s approval; the CI file is a prepared workflow only.
 
