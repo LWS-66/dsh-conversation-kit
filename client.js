@@ -63,7 +63,7 @@ window.__ModuleLoader__.load({
       'delete.deleteForever': '永久删除',
       'delete.deleting': '正在永久删除…',
       'errors.busy': '这条会话仍在工作。请先停止生成或等待空闲，再试一次。',
-      'errors.inUse': '这条会话还在一个视图中打开。请切到其他会话或关闭那个视图，再试一次。',
+      'errors.inUse': '无法安全关闭这条会话的写入连接，未删除任何内容。请稍后重试。',
       'errors.notFound': '这条会话已经不存在了。',
       'errors.goalActive': '这条会话有关联的活跃 Goal。请先暂停或清除 Goal，再编辑消息。',
       'errors.unsupportedContent': '首版只能编辑纯文本消息；包含图片或附件的消息不会被修改。',
@@ -78,8 +78,8 @@ window.__ModuleLoader__.load({
       'errors.restoreConflict': '同 ID 的会话已经存在，或原会话目录被占用，所以这次没有恢复。',
       'errors.entryNotFound': '回收站条目已不存在。',
       'errors.editedNotSent': '旧对话已隐藏，但修改后的消息未能发出。新文本仍保留在会话里；请关闭弹窗，在输入框中重新发送。',
-      'errors.archiveFailed': '这条会话仍有运行中的工作，或暂时无法关闭当前视图。请先停止工作/切换会话，再重试。',
-      'errors.trashFailed': '无法把会话移到回收站，原会话仍在原处。请确认它已空闲且未被打开。',
+      'errors.archiveFailed': '删除前无法临时归档这条会话。请先停止运行中的工作或清空排队消息，再重试。',
+      'errors.trashFailed': '无法把会话移到回收站，原会话未被删除。请稍后重试。',
       'errors.network': '无法连接 DSH Host，请检查连接后重试。',
       'errors.http': 'Host 返回了无法读取的响应，请稍后重试。',
       'errors.stale': '对话在编辑准备期间发生了变化；未改动任何内容，请重试。',
@@ -118,6 +118,9 @@ window.__ModuleLoader__.load({
       'trash.restorePartial': '会话已恢复，但有 {count} 项未能完全还原：',
       'trash.emptyPartial': '已永久删除 {removed} 条，但有 {count} 条未能删除：',
       'trash.moveCacheWarning': '会话已移出，但投影缓存可能仍有残留；请重启 DSH 或再次检查。',
+      'trash.pendingSummary': '有 {count} 条会话已归档，将在下次启动 DSH 时完成删除：',
+      'trash.pendingTrash': '完成移入回收站',
+      'trash.pendingPermanent': '完成永久删除',
       'trash.retry': '重试',
       'trash.openFromDialog': '打开会话回收站',
       'toast.moved': '已移到回收站。',
@@ -129,6 +132,7 @@ window.__ModuleLoader__.load({
       'toast.restoredPartial': '会话已恢复，但有一些警告。',
       'toast.emptiedPartial': '回收站只清空了一部分，请查看详情。',
       'toast.movedCacheWarning': '会话已移出，但投影缓存可能有残留，请查看回收站提示。',
+      'toast.deletionPending': '已归档；DSH 下次启动时会完成删除。',
       'edit.title': '编辑并重新发送',
       'edit.subtitle': '修改这条消息，并从这一点重新生成对话。',
       'edit.desc': '这条消息及其之后的内容会从当前会话和模型上下文中隐藏，再在同一会话内发送修改后的文本。会话 ID、标题和侧边栏位置保持不变。',
@@ -184,7 +188,7 @@ window.__ModuleLoader__.load({
       'delete.deleteForever': 'Delete permanently',
       'delete.deleting': 'Deleting permanently…',
       'errors.busy': 'This conversation is still working. Stop or wait for it to become idle, then try again.',
-      'errors.inUse': 'This conversation is still open in a view. Switch to another conversation or close that view, then try again.',
+      'errors.inUse': 'The conversation’s writer could not be closed safely; nothing was deleted. Try again.',
       'errors.notFound': 'This conversation no longer exists.',
       'errors.goalActive': 'An active Goal is attached to this conversation. Pause or clear it before editing a message.',
       'errors.unsupportedContent': 'This first version can only edit text-only messages; messages with images or files are left untouched.',
@@ -199,8 +203,8 @@ window.__ModuleLoader__.load({
       'errors.restoreConflict': 'A conversation with this id already exists, or its original folder is occupied, so nothing was restored.',
       'errors.entryNotFound': 'This trash entry no longer exists.',
       'errors.editedNotSent': 'The earlier conversation was hidden, but the edited message could not be sent. Your new text was kept in the conversation; close this dialog and send it again from the composer.',
-      'errors.archiveFailed': 'This conversation still has running work or its view could not be closed. Stop that work or switch away, then try again.',
-      'errors.trashFailed': 'The conversation could not be moved to Trash and remains in place. Make sure it is idle and not open in a view.',
+      'errors.archiveFailed': 'The conversation could not be archived before deletion. Stop running work or clear queued messages, then try again.',
+      'errors.trashFailed': 'The conversation could not be moved to Trash and was not deleted. Try again.',
       'errors.network': 'Could not reach the DSH Host. Check the connection and try again.',
       'errors.http': 'The Host returned an unreadable response. Try again in a moment.',
       'errors.stale': 'The conversation changed while the edit was being prepared. Nothing was changed; try again.',
@@ -239,6 +243,9 @@ window.__ModuleLoader__.load({
       'trash.restorePartial': 'Conversation restored, but {count} item(s) could not be fully restored:',
       'trash.emptyPartial': 'Permanently deleted {removed}, but {count} could not be removed:',
       'trash.moveCacheWarning': 'The conversation was moved, but a projection-cache record may remain; restart DSH or check again.',
+      'trash.pendingSummary': '{count} archived conversation(s) are queued for deletion on the next DSH start:',
+      'trash.pendingTrash': 'finish moving to Trash',
+      'trash.pendingPermanent': 'finish permanent deletion',
       'trash.retry': 'Try again',
       'trash.openFromDialog': 'Open Conversation trash',
       'toast.moved': 'Moved to Trash.',
@@ -250,6 +257,7 @@ window.__ModuleLoader__.load({
       'toast.restoredPartial': 'Conversation restored with warnings.',
       'toast.emptiedPartial': 'The trash was only partly emptied; review the details.',
       'toast.movedCacheWarning': 'Conversation moved, but the projection cache may have a leftover record; check the Trash notice.',
+      'toast.deletionPending': 'Archived; deletion will finish the next time DSH starts.',
       'edit.title': 'Edit and resend',
       'edit.subtitle': 'Change this message and regenerate the conversation from this point.',
       'edit.desc': 'This message and everything after it will be hidden from the conversation and from the model’s context. The edited text is sent again in the same conversation; its ID, title and sidebar position stay the same.',
@@ -418,7 +426,7 @@ window.__ModuleLoader__.load({
     const editStore = createStore(null)
     const trashStore = createStore({
       open: false, loading: false, loaded: false, error: null,
-      busy: null, confirm: null, notice: null, items: [], totalBytes: 0, corrupt: 0,
+      busy: null, confirm: null, notice: null, items: [], pending: [], totalBytes: 0, corrupt: 0,
     })
     const toastStore = createStore(null)
 
@@ -504,12 +512,16 @@ window.__ModuleLoader__.load({
           case 'RESTORE_FAILED': key = 'errors.restoreFailed'; break
           case 'ENTRY_NOT_FOUND': key = 'errors.entryNotFound'; break
           case 'INVALID_ENTRY': key = 'errors.invalidEntry'; break
-          case 'SESSION_BUSY': case 'SESSION_IN_USE': key = 'errors.inUse'; break
+          case 'SESSION_BUSY': key = 'errors.busy'; break
+          case 'SESSION_IN_USE':
+          case 'SESSION_WRITER_UNAVAILABLE': key = 'errors.inUse'; break
           default: break
         }
       } else if (kind === 'delete') {
         switch (code) {
-          case 'SESSION_BUSY': case 'SESSION_IN_USE': key = 'errors.inUse'; break
+          case 'SESSION_BUSY': key = 'errors.busy'; break
+          case 'SESSION_IN_USE':
+          case 'SESSION_WRITER_UNAVAILABLE': key = 'errors.inUse'; break
           case 'SESSION_NOT_FOUND': key = 'errors.notFound'; break
           case 'TRASH_FAILED': key = 'errors.trashFailed'; break
           case 'ARCHIVE_FAILED': key = 'errors.archiveFailed'; break
@@ -1112,9 +1124,18 @@ window.__ModuleLoader__.load({
           h('div', null, message),
           h('div', { style: { marginTop: '8px' } }, h('button', { type: 'button', className: 'ck-btn ck-btn-sm ck-btn-secondary', onClick: actions.retryTrash }, t('trash.retry')))))
       }
+      const pendingList = Array.isArray(state.pending) ? state.pending : []
+      if (pendingList.length > 0) {
+        body.push(h('div', { key: 'pending', className: 'ck-note ck-note-warn', role: 'status' },
+          h(WarningIcon),
+          h('div', null,
+            h('div', null, t('trash.pendingSummary', { count: pendingList.length })),
+            h('div', { className: 'ck-notice-detail' },
+              pendingList.map((item) => `${item.title?.trim() || t('common.untitled')} — ${item.mode === 'permanent' ? t('trash.pendingPermanent') : t('trash.pendingTrash')}`).join('\n')))))
+      }
       if (state.loading && state.items.length === 0) {
         body.push(h('div', { className: 'ck-loading', role: 'status', key: 'loading' }, h(Spinner), t('trash.loading')))
-      } else if (state.loaded && state.items.length === 0) {
+      } else if (state.loaded && state.items.length === 0 && pendingList.length === 0) {
         body.push(h('div', { className: 'ck-empty', key: 'empty' },
           h('div', { className: 'ck-empty-glyph' }, h(InboxIcon, { size: 24 })),
           h('div', { className: 'ck-empty-title' }, t('trash.emptyTitle')),
@@ -1249,7 +1270,10 @@ window.__ModuleLoader__.load({
     }
 
     function TrashFooterAction({ wide, actions, t }) {
-      const count = useSyncExternalStore(trashStore.subscribe, () => trashStore.get().items.length)
+      const count = useSyncExternalStore(trashStore.subscribe, () => {
+        const state = trashStore.get()
+        return (state.items?.length ?? 0) + (state.pending?.length ?? 0)
+      })
       const label = count > 0 ? t('footer.aria', { count }) : t('footer.emptyAria')
       return h('button', {
         type: 'button',
@@ -1402,9 +1426,17 @@ window.__ModuleLoader__.load({
                 permanent,
                 prior: { archivedBefore: current.preview.archived === true, pinnedBefore: current.preview.pinned === true },
               })
+              const pendingDeletion = response.result?.pending === true
               const cacheWarning = response.result?.cacheCleared === false
               deleteStore.set(null)
-              if (cacheWarning) {
+              if (pendingDeletion) {
+                trashStore.set({ ...trashStore.get(), notice: null })
+                showToast({
+                  key: 'toast.deletionPending',
+                  tone: 'warning',
+                  action: { labelKey: 'toast.viewTrash', onClick: actions.openTrash },
+                })
+              } else if (cacheWarning) {
                 trashStore.set({ ...trashStore.get(), notice: { kind: 'move-cache-warning' } })
                 showToast({
                   key: 'toast.movedCacheWarning',
@@ -1584,6 +1616,7 @@ window.__ModuleLoader__.load({
             trashStore.set({
               ...trashStore.get(),
               items: Array.isArray(res.items) ? res.items : [],
+              pending: Array.isArray(res.pending) ? res.pending : [],
               totalBytes: typeof res.totalBytes === 'number' ? res.totalBytes : 0,
               corrupt: typeof res.corrupt === 'number' ? res.corrupt : 0,
               loaded: true, loading: false, error: null,

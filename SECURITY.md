@@ -23,6 +23,10 @@ through this plugin. The API exists for the signed-in owner using the DSH UI.
   escape.
 - Trash manifests are JSON validated for schema, ids, relative directory
   segments, size bounds and timestamps before any restore or move.
+- Deferred-deletion records (`trash/dsh-conversation-kit/pending.json`) are
+  validated session ids, modes, titles and stored workspace/state snapshots;
+  they are read only from the plugin’s own trash directory and written
+  atomically with owner-only permissions.
 - Session directories are moved only when they contain regular files and
   directories; links or special files cause a refusal.
 - Projection-cache files are addressed only under the expected cache directory
@@ -38,7 +42,13 @@ through this plugin. The API exists for the signed-in owner using the DSH UI.
 `$DSH_HOME/trash/dsh-conversation-kit/sessions/<entry>/session/`, writes a
 manifest, detaches Workspace membership, clears archive/pin references, deletes
 the projection-cache record/file and asks the Client list to drop the row.
-**Delete forever** / **Empty trash** removes the trashed directory and manifest.
+For a conversation opened in the current Host process, the same operation first
+closes and awaits its persistence writer(s) and detaches its in-memory Agent and
+Session registrations through the rc.4 seams listed in the README, so the old
+Agent cannot write or reopen the moved log. **Delete permanently** / **Empty
+trash** removes the trashed directory and manifest. When a writer cannot be
+closed safely, no files are moved: the session stays archived and a pending
+record is completed on the next Host start.
 
 Permanent deletion is logical removal from DSH’s own data, **not** guaranteed
 secure erasure. It does not touch:

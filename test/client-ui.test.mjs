@@ -28,7 +28,7 @@ const kit = definition.factory((name) => {
 }).__conversationKitTest
 const { components, stores, dictionaries } = kit
 
-const initialTrash = () => ({ open: false, loading: false, loaded: true, error: null, busy: null, confirm: null, notice: null, items: [], totalBytes: 0, corrupt: 0 })
+const initialTrash = () => ({ open: false, loading: false, loaded: true, error: null, busy: null, confirm: null, notice: null, items: [], pending: [], totalBytes: 0, corrupt: 0 })
 let container
 let root
 
@@ -136,9 +136,9 @@ test('delete dialog blocks running/queued sessions and localizes busy errors', a
   await click(byText('取消'))
   assert.deepEqual(actions.calls.at(-1), ['closeDelete'])
 
-  stores.deleteStore.set({ requestId: 3, sessionId: 'session-a', displayTitle: '', status: 'error', preview: null, phase: 'confirm', busy: false, error: { code: 'SESSION_IN_USE', message: 'still open' } })
+  stores.deleteStore.set({ requestId: 3, sessionId: 'session-a', displayTitle: '', status: 'error', preview: null, phase: 'confirm', busy: false, error: { code: 'SESSION_BUSY', message: 'still working' } })
   await render(React.createElement(components.DeleteDialog, { actions, t }))
-  assert.match(container.textContent, /还在一个视图中打开/)
+  assert.match(container.textContent, /仍在工作/)
   await click(byText('重试'))
   assert.deepEqual(actions.calls.at(-1), ['retryDeletePreview'])
 })
@@ -267,6 +267,18 @@ test('partial-outcome notices stay visible and explain what did not finish', asy
   stores.trashStore.set({ ...initialTrash(), open: true, items: [], notice: { kind: 'move-cache-warning' } })
   await render(React.createElement(components.KitOverlay, { actions, t }))
   assert.match(container.textContent, /投影缓存可能仍有残留/)
+})
+
+test('deferred deletions are listed as pending instead of pretending the trash is empty', async () => {
+  const actions = makeActions()
+  stores.trashStore.set({
+    ...initialTrash(), open: true, items: [],
+    pending: [{ sessionId: 'session-p', title: '检查两个插件的问题', mode: 'trash', reason: 'writer-lifecycle-unavailable', queuedAtMs: 1 }],
+  })
+  await render(React.createElement(components.KitOverlay, { actions, t }))
+  assert.match(container.textContent, /有 1 条会话已归档，将在下次启动 DSH 时完成删除/)
+  assert.match(container.textContent, /检查两个插件的问题 — 完成移入回收站/)
+  assert.doesNotMatch(container.textContent, /回收站是空的/)
 })
 
 test('footer action shows count, adapts to the rail, and opens the trash', async () => {

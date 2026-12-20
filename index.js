@@ -179,10 +179,18 @@ export function apply(ctx, config) {
     return result
   })
 
-  // Recover crash-interrupted staging entries and apply opt-in retention once.
+  // Finish deferred deletions first, then recover crash-interrupted staging
+  // entries and apply opt-in retention once. A new Host has no old Agents or
+  // writers, so deferred deletes are safe to complete here.
   ctx.effect(() => {
     let cancelled = false
     void (async () => {
+      try {
+        const pending = await trash.processPendingDeletions()
+        if (pending.remaining > 0) logger?.warn?.('conversation-kit: %d deferred deletion(s) still pending', pending.remaining)
+      } catch (error) {
+        logger?.warn?.('conversation-kit: pending deletion processing failed: %s', error instanceof Error ? error.message : error)
+      }
       try {
         const listed = await trash.listEntries()
         if (!cancelled && resolved.trashRetentionDays > 0) await trash.sweepExpired()

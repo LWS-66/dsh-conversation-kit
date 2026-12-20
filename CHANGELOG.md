@@ -25,6 +25,13 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
     cache record and the Client list entry when a conversation moves to trash.
   - Optional `trashRetentionDays` (`0` = off by default) for automatic permanent
     cleanup at startup or when the trash is opened.
+  - Deletes conversations opened during the current Host process: after
+    archiving and flushing, the persistence writer is closed and awaited, the
+    live Agent entry and Session store entry are removed, and only then is the
+    log moved. If the rc.4 writer/lifecycle seams are unavailable, the
+    conversation stays archived and a durable `pending.json` record completes
+    deletion on the next Host start; Conversation trash lists those pending
+    sessions instead of reporting success.
   - Serialized trash mutations, path/realpath/symlink containment checks and
     strict manifest validation.
 - In-place **Edit and resend** for a sent, text-only user message:
@@ -51,6 +58,16 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
     session persistence, the real workspace-registry surface and React DOM.
   - GitHub Actions CI, MIT license, security notes and changelog.
 
+### Fixed
+
+- Deleting a conversation that had been opened in the current Host could time
+  out with “still open in a view” and leave no trash entry. DSH 0.3.0-rc.4 keeps
+  a resumed Agent alive for the lifetime of the Host even after Client views
+  are closed or archived, so waiting for `ctx.sessions.get(id)` /
+  `ctx.agents.get(id)` to disappear could never succeed. The deletion flow now
+  does not use Agent disposal as a precondition; it closes the writer safely
+  and fences the live registrations, with an archive+pending fallback.
+
 ### Known limitations
 
 - Only DSH Desktop **0.3.0-rc.4** has been tested. The plugin uses rc.4
@@ -74,8 +91,19 @@ First public-review candidate. Verified against DeepSeek Harness Desktop
   references. It is not forensic secure erasure and does not touch workspace
   files, Git, shared attachments or backups made outside DSH.
 - Automatic retention cleanup is opt-in and irreversible once enabled.
-- A conversation with running/queued work cannot be moved to Trash. A
-  conversation still retained by a view is first closed/archived through DSH’s
-  own archive/navigation path and asked to release its session; if it is still
-  held after a bounded wait, trashing is refused and the temporary archive is
-  rolled back. That Client→Host live-release path is not desktop-click verified.
+- A conversation with running/queued work cannot be moved to Trash; it returns
+  `SESSION_BUSY` without touching files. A conversation that is still retained
+  by a view is first closed/archived through DSH’s official archive/navigation
+  path; after that the Host closes the writer and fences the Agent/Session
+  registrations. That real-window Client→Host click path is not
+  desktop-click verified.
+- Live-conversation deletion relies on private rc.4 persistence/Agent/Session
+  seams (feature-detected): `sessionPersistence.tracker` writer bookkeeping,
+  `agents.store`/`detachEntered`, and `sessions.store`/`entry.detach`. If they
+  are unavailable or writer close fails, deletion is deferred to the next Host
+  start via `pending.json` (archived first). Pending items have no separate
+  cancel button.
+- The old Agent shell may stay owned by the DSH AgentLoop until Host shutdown
+  (DSH exposes no public synchronous destroy path). It is evicted from the
+  registry and Session store and its writer is closed, so it cannot write or be
+  reopened; it is gone after restart.

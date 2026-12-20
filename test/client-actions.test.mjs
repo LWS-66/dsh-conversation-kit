@@ -193,3 +193,24 @@ test('a cache-cleanup warning after a successful move is surfaced instead of a c
   assert.equal(stores.toastStore.get().key, 'toast.movedCacheWarning')
   assert.equal(stores.toastStore.get().tone, 'warning')
 })
+
+test('a deferred deletion reports pending, not success, and is shown in the trash list', async () => {
+  routes['session.trash'] = () => ({ result: { pending: true, pendingReason: 'writer-lifecycle-unavailable' } })
+  routes['trash.list'] = () => ({
+    items: [], totalBytes: 0, corrupt: 0,
+    pending: [{ sessionId: 's1', title: 'T', mode: 'trash', reason: 'writer-lifecycle-unavailable', queuedAt: new Date().toISOString(), queuedAtMs: Date.now(), sizeBytes: 0, workspace: null }],
+  })
+  stores.deleteStore.set({
+    requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', phase: 'confirm', busy: false, error: null,
+    preview: { sessionId: 's1', title: 'T', workspace: null, live: true, running: false, queued: false, archived: false, pinned: false, sizeBytes: 10, blockCode: null },
+  })
+  await actions.submitDelete()
+  assert.equal(stores.deleteStore.get(), null)
+  assert.equal(stores.toastStore.get().key, 'toast.deletionPending')
+  assert.equal(stores.toastStore.get().tone, 'warning')
+  await actions.openTrash()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(stores.trashStore.get().pending.length, 1)
+  assert.equal(stores.trashStore.get().pending[0].title, 'T')
+  assert.equal(stores.trashStore.get().items.length, 0)
+})

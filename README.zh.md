@@ -28,7 +28,7 @@
 | 运行时依赖 | 无（Host 只用 Node 内置模块；Client 只通过 DSH 的浏览器模块表 `require('react')`） |
 | 平台 | Windows 11（本机 DSH Desktop）；设计为路径安全而非仅 Windows，但 POSIX 未实机验证 |
 
-**不要因为 `engines.dsh` 范围看起来覆盖 0.3.x 就认为其他版本也已验证。** 本插件用到 DSH rc.4 的几个内部/非长期稳定接缝：`agent/pre-step`、已标记 deprecated 的 `agent/request`、私有的 `uiConversation.views` Chat builder 包装、以及 `sessionProjectionCache` 的内部 `table` 字段。DSH 更新后可能需要同步修改，请先运行测试并用临时 profile 复验。
+**不要因为 `engines.dsh` 范围看起来覆盖 0.3.x 就认为其他版本也已验证。** 本插件用到 DSH rc.4 的几个内部/非长期稳定接缝：`agent/pre-step`、已标记 deprecated 的 `agent/request`、私有的 `uiConversation.views` Chat builder 包装、`sessionProjectionCache` 的内部 `table` 字段，以及删除已打开会话时关闭写入/移除内存注册所用的 `sessionPersistence.tracker`（`writers`/`openHandles`/`closeCompletion`）、`agents.store`/`detachEntered`、`sessions.store`/`entry.detach`。这些接缝都做了能力探测；writer 生命周期不可用时删除会降级为“归档 + 下次启动完成”，不会假装成功。DSH 更新后请先运行测试并用临时 profile 复验。
 
 ## 安装
 
@@ -57,8 +57,8 @@
 2. 确认框会显示会话标题、所属项目、磁盘占用、状态与提示：
    - 主按钮 **移到回收站**：可恢复，推荐日常使用。
    - 次按钮 **永久删除…**：切到更强烈的第二次确认；再点 **永久删除** 才会直接永久删除。
-3. 会话若**正在生成回复**或**有排队消息**，确认按钮会被禁用；请先停止生成或等待完成。若会话还被另一个视图保活，客户端会先尝试关闭/归档它；如果该视图没有释放会话，移动会被拒绝，此时关闭那个视图再试即可。
-4. 如果会话仍被视图保活（**当前正在查看的会话**，或仍开在某个视图里的会话），客户端会先通过 DSH 官方的 archive/navigation 路径关闭/归档它、请求释放会话，再由 Host 移动文件；失败时会尝试撤销这次临时归档。列表行随后消失。
+3. 会话若**正在生成回复**或**有排队消息**，确认按钮会被禁用；请先停止生成或等待完成。**在本次 Host 启动后打开过的会话也可以直接删除**：DSH 0.3.0-rc.4 会在 Host 进程里保留已恢复的 Agent（释放客户端引用或归档并不会销毁它），所以删除流程不再等 Agent 消失。客户端先通过 DSH 官方 archive/navigation 路径关闭/归档当前视图（其他视图中的同一会话也会先归档）；Host 再确认空闲、执行 archive 门禁、flush 缓冲、关闭该会话的 persistence writer 并等待关闭，随后移除内存中的 Agent/Session 注册，最后才搬移或永久删除文件。列表行随后消失，无需重启 DSH。
+4. 如果当前 DSH/后端拿不到可验证的 writer 关闭接缝（例如未来 rc 改动），Host 不会冒险搬移，也不会继续报“还在一个视图中打开”：会话保持归档门禁，删除被记为待处理（`pending.json`），在**下次启动 DSH** 时自动完成。回收站面板会明确列出这些待处理会话；Toast 也会说明是“已归档；下次启动完成删除”，不会谎称已进入回收站。
 5. 侧边栏底部的 **回收站**（带数量）打开 **会话回收站**：
    - **恢复**：把原目录移回原位置，恢复原项目中的相对位置以及删除前的归档/置顶标记。
    - **永久删除**：二次确认后删除该回收站条目。
@@ -108,6 +108,7 @@
 - **存储位置**：`$DSH_HOME/trash/dsh-conversation-kit/sessions/<时间戳>-<sessionId>-<随机后缀>/`
   - `manifest.json`：标题、删除时间、大小、原相对目录、原项目快照、归档/置顶状态等；
   - `session/`：原会话目录整体搬移（`session.v4.jsonl.zstd` / `session.v4.jsonl` 等）。
+- **延迟删除记录**：`$DSH_HOME/trash/dsh-conversation-kit/pending.json`（仅在 writer 关闭接缝不可用或搬移中断时出现；包含会话 ID、标题、模式、原归档/置顶状态与原因）。Host 启动时会优先处理它；成功搬移后进入正常回收站，永久模式则直接删除。
 - 移动使用同卷 `rename`；先在 `.staging-*` 目录写清单并搬入会话，再原子改名到最终条目目录。启动时会尽量恢复被崩溃打断的 staging 条目。
 - **接口**：只注册 DSH 已鉴权的同源 `POST /api/conversation-kit/*` 路由；DSH 的 `connection.fetch` exact route 只允许 `owner` principal，并受 DSH 的 Origin/Host/同源检查保护。不监听新端口、不向外发网络请求。
 - **没有 Agent 工具**：模型/子代理不能调用删除、恢复或编辑历史。只有登录桌面端的所有者通过 UI 才能触发。
@@ -121,6 +122,7 @@
 index.js                      Host 入口：读取 Config，注册 7 条鉴权 Fetch 路由
 src/host/edit.js              原位编辑状态机、真实循环钩子、surface 替换与失败恢复
 src/host/trash.js             回收站搬移/列出/恢复/永久删除/清空/staging 恢复
+src/host/session-fence.js     rc.4 writer 关闭/内存 Agent+Session 摘除；不可用时交由降级路径
 src/host/paths.js             DSH_HOME 路径、ID/清单/相对路径校验
 src/host/config.js            trashRetentionDays 的 standard-schema 校验
 src/host/errors.js            稳定错误码与 HTTP 状态
@@ -150,6 +152,18 @@ DSH 的 `Session` 日志只追加。插件不会改日志文件，也不自己�
 - 清除 `sessionProjectionCache` 的内存表项与磁盘文件（并留足最长 ~600ms 的复删窗口，防止 `session/disposed` 的最终 checkpoint 在删除后又写回）。
 - 恢复时检查目标 ID/目录不冲突，移回原位置，重新 `attachSession` + `insertSessionBefore`，再按原样恢复归档或置顶，尝试通知 `api-session/added`。客户端还会刷新会话列表。
 
+### 打开过的会话为什么也能删
+
+DSH 0.3.0-rc.4 的 `dsh-api-session-controller` 只取 `ctx.agents.resume(...).agent` 并丢弃 `AgentHandle`，所以 Client 关闭视图/归档不会销毁 Host Agent；它会留在当前 Host 进程直到重启。旧实现用 `sessions.get(id)` / `agents.get(id)` 等待 Agent 消失，导致凡是在本次 Host 里打开过的会话都会 5 秒超时。
+
+现在的顺序是：
+
+1. 准入仍要求 Agent `idle`、`nextTurn`/`nextStep` 队列为空；运行中/排队中返回 `SESSION_BUSY`，不动文件。
+2. 在归档门禁生效后 flush 会话；记录原项目、归档、置顶状态。
+3. 通过 `fenceLiveSession` 关闭该会话所有写句柄并等待 `close()`/`closeCompletion()`，确认 `writers`/`openHandles` 里不再有该会话的写句柄；随后从 Agent 注册表摘除该 Agent，并从 Session store 摘除 Session（会发出 `session/disposed` → `api-session/removed`，列表中不再出现，旧 Agent 也无法再向已分离的 Session append）。
+4. 只有以上步骤全部成功才 `rename` 会话目录。旧 Agent 壳可能仍由 DSH loop 持有到 Host 退出，但已不能按 ID 解析、不能写入、也不能被恢复后的会话复用。
+5. 若第 3 步任一接缝不可用/关闭失败，则回滚暂存并写入 `pending.json`；归档门禁保留，回收站面板显示待处理，下次启动时在没有旧 Agent 的新 Host 中完成删除。
+
 ## 验证情况
 
 ### 已在本机验证（DSH Desktop 0.3.0-rc.4，2026-12-20）
@@ -163,7 +177,7 @@ DSH 的 `Session` 日志只追加。插件不会改日志文件，也不自己�
   - 目标/图片/空文本/非法请求零事件拒绝；
   - 生成中拒绝编辑（`SESSION_BUSY`）、active Goal 拒绝；
   - `validateSessionLog` 校验通过、`request/header` 新 series、system prompt 被正确重建。
-- **真实 JSONL 持久化 + 回收站**：`test/trash-integration.test.mjs` 用真实 `@deepseek-ai/dsh-session-persistence-jsonl` 和内存中的 Workspace 服务替身覆盖：移动/列表/恢复/永久删除/清空、立即永久删除、到期保留清理、原项目顺序、归档与置顶状态、投影缓存清理、`api-session/removed`、恢复冲突、损坏条目、空会话、运行中拒绝、路径穿越拒绝。全部通过。
+- **真实 JSONL 持久化 + 回收站（保留真实 Host Agent）**：`test/trash-integration.test.mjs` 用真实 `@deepseek-ai/dsh-session-persistence-jsonl`、真实 AgentLoop/AgentRegistry/SessionStore 和内存中的 Workspace 服务替身；测试会话通过真实 `ctx.agents.create` 打开并**不调用 `handle.dispose()`**，直接调用 `session.trash`，覆盖：本次 Host 打开过的会话直接删除（不进入 pending）、写句柄归零、Agent/Session 注册摘除、无幽灵会话、恢复后可用真实 `ctx.agents.resume` 重新打开并继续对话、立即永久删除、空会话、运行中拒绝；另覆盖到期保留清理、原项目顺序、归档与置顶状态、投影缓存清理、`api-session/removed`、恢复冲突、损坏条目、路径穿越拒绝。还有一条独立回归：隐藏 writer 接缝时返回 `pending:true`、保留文件与归档门禁，模拟下次 Host 启动后 `processPendingDeletions` 完成搬移并恢复。全部通过。
 - **客户端逻辑**：`test/client-visibility.test.mjs` 验证切点隐藏、多切点、增量 marker、`turn-process` 整轮隐藏、仅匹配本插件 marker 节点、纯文本目标识别；`test/client-ui.test.mjs` 在 jsdom + React 19 下挂载真实组件并验证：删除确认/二次确认、运行中/排队禁用、错误本地化、编辑弹窗预填/警告/`Ctrl+Enter`/提交态/已提交失败提示、回收站列表/恢复/永久删除/清空/损坏条目/空态/加载态/重试、底部入口宽/窄布局、用户消息铅笔按钮的显示与禁用、菜单项和 Toast。
 
 ### 尚未完成或未验证
@@ -171,7 +185,7 @@ DSH 的 `Session` 日志只追加。插件不会改日志文件，也不自己�
 - **真实窗口的像素级/视觉验收和截图**：本环境的桌面 CUA 授权请求超时，未能取得桌面应用访问权，因此没有对运行中的 DSH 窗口做点击/截图级验收，也没有生产截图。仓库中的 `docs/preview*.svg` 是原创示意插画（详情页用），**不是运行截图**。页面外观、浅/深主题与窄侧栏下的最终观感需要用户在桌面端实际查看确认。
 - **官方 sidechat 页面内的编辑全流程**：sidechat 已安装并 active；本插件的共用槽位/Chat 包装逻辑预计兼容，但没有在真实 sidechat 标签里完成点击级端到端验收。
 - **真实桌面 profile 上的跨重启恢复**：逻辑已在真实 JSONL 持久化 + 临时目录中验证；但在用户现有 desktop profile 里做重启后再恢复/编辑的整轮验收尚未做，避免触碰用户已有会话。这里的临时目录测试使用独立 `DSH_HOME`，不是 DSH 的 `desktop` profile。
-- **删除仍被视图保活的会话（含当前会话）**：客户端会调用 `uiWorkspace.archiveSession` 关闭/归档视图再请求 Host 移动；这条组合路径由真实 `uiWorkspace` 提供，未有桌面点击级实测。若失败，会尝试撤销临时归档。已关闭会话与回收站流程已由上述自动化覆盖。
+- **真实桌面窗口里点击删除已打开的会话**：Host 侧“保留真实 Agent 后删除/恢复/重新打开”已由自动化覆盖；但客户端先调用真实 `uiWorkspace.archiveSession` 关闭/归档当前或另一视图、再请求 Host 的整条点击链，仍因桌面 CUA 授权超时未做真实窗口实测。失败时客户端会尝试撤销临时归档。若该组合在真实窗口出现异常，请把 DSH 日志与现象告诉维护者。
 - **搜索索引与真实页面冷恢复**：投影缓存删除已在测试中验证；`session-query-sqlite` 搜索索引由 DSH 在下次查询时自动核对，未做真实搜索端到端验证。编辑切点在真实 loop 的日志/surface 层和 jsdom 组件测试中验证；真实浏览器中的刷新/重连/分页后隐藏表现随视觉验收一起待确认。
 - **POSIX / macOS / 其他 DSH 版本**：未测试。
 - **npm 发布 / GitHub 仓库 / Actions 实际运行**：按用户要求尚未发布；CI 文件只是一份待推送的工作流。
@@ -188,6 +202,7 @@ npm test
 
 - `test/edit-real-loop.test.mjs`：真实 DSH 0.3.0-rc.4 AgentLoop 下的编辑测试；
 - `test/trash-integration.test.mjs`：真实 JSONL 持久化 + 回收站生命周期；
+- 其中保留真实 Host Agent（不手动 dispose）验证已打开会话可删除；另覆盖 writer 接缝不可用时的 `pending` 降级与下次启动完成；
 - `test/client-visibility.test.mjs`：编辑切点隐藏包装与 marker 节点；
 - `test/client-ui.test.mjs`：jsdom + React 19 真实组件交互；
 - `test/client-actions.test.mjs`：客户端 action 状态机与模拟同源 API（回收站警告/部分失败提示、归档释放与回滚）；
@@ -203,6 +218,8 @@ npm test
 - 原始日志仍在，编辑不是抹除历史；永久删除不是安全擦除。依赖原始日志全量折叠的全局用量/统计、导出与审计视图可能仍包含被隐藏轮次的数据；当前会话视图、Turn 导航和模型上下文不会包含它们。
 - 置顶条目恢复时内部排序可能不保真（归档/置顶状态本身会恢复）。
 - 自动清理默认关闭；开启后到期条目会无确认永久删除。
+- 删除已打开会话依赖 rc.4 的 persistence/Agent/Session 内部接缝（已做能力探测）；接缝不可用时进入 `pending.json` 等待下次 Host 启动，不会立即删除。待处理条目当前没有单独的“取消待删除”按钮。
+- 被删除会话的旧 Agent 壳可能仍由 DSH AgentLoop 持有到 Host 退出（没有公开的同步销毁入口）；它已从注册表与 Session store 摘除、写入句柄已关闭，不能继续写入或被重新打开。重启后彻底消失。
 - 官方 sidechat 仍是实验性官方包；其本身的限制见其 npm README。
 
 ## 许可与致谢

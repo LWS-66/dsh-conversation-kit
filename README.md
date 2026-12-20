@@ -28,7 +28,7 @@ The confirmed plan also includes the **official experimental sidechat** package.
 | Runtime dependencies | None (Host uses Node built-ins; Client only `require('react')` from DSH’s browser module table) |
 | Platform | Windows 11 on this machine; path checks are platform-aware, but POSIX was not exercised |
 
-**Do not read the `engines.dsh` range as proof that every 0.3.x release works.** The plugin uses several DSH 0.3.0-rc.4 internals that may change: `agent/pre-step`, the deprecated `agent/request` hook, a thin wrapper around the private `uiConversation.views` Chat builder, and the internal `table` field of `sessionProjectionCache`. Re-run tests in a temporary profile after upgrading DSH.
+**Do not read the `engines.dsh` range as proof that every 0.3.x release works.** The plugin uses several DSH 0.3.0-rc.4 internals that may change: `agent/pre-step`, the deprecated `agent/request` hook, a thin wrapper around the private `uiConversation.views` Chat builder, the internal `table` field of `sessionProjectionCache`, and the private seams used to close a live session for deletion — `sessionPersistence.tracker` (`writers`/`openHandles`/`closeCompletion`), `agents.store`/`detachEntered`, and `sessions.store`/`entry.detach`. Every seam is feature-detected; if writer lifecycle support is unavailable, deletion degrades to “archive now, finish on next Host start” instead of claiming success. Re-run tests in a temporary profile after upgrading DSH.
 
 ## Installation
 
@@ -56,8 +56,8 @@ The official experimental package `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.
 2. The confirmation dialog shows the conversation title, project, disk size, state and safety notes:
    - Primary **Move to Trash**: reversible; recommended for everyday use.
    - Secondary **Delete permanently…**: switches to a stronger second confirmation. Only **Delete permanently** there removes the log directly.
-3. While a conversation is **generating** or has **queued messages**, destructive buttons are disabled. Stop generation or wait for it to finish first. If it is still retained by another view, the Client will try to close/archive it first; if the view does not release it, the move is refused and you can close the view and try again.
-4. When a conversation is still retained by a view (the **currently viewed** conversation, or one open in another view), the Client first closes/archives it through DSH’s official archive/navigation path and asks it to release the session; the Host then moves the files. On failure it tries to undo that temporary archive. The row disappears from the sidebar.
+3. While a conversation is **generating** or has **queued messages**, destructive buttons are disabled. Stop generation or wait for it to finish first. **A conversation opened at any point during this Host process can be deleted directly.** DSH 0.3.0-rc.4 keeps a resumed Agent alive in the Host process (releasing Client references or archiving does not dispose it), so deletion no longer waits for Agent disposal. The Client first closes/archives the current view through DSH’s official archive/navigation path (the same session in another view is also archived first); the Host then rechecks idle, applies the Archive gate, flushes buffers, closes the session’s persistence writer and waits for it, removes the in-memory Agent/Session registrations, and only then moves or permanently deletes the files. The row disappears without restarting DSH.
+4. If the current DSH/backend does not expose a verifiable writer-close seam (for example after a future rc change), the Host does not risk moving the files and no longer reports “still open in a view”: the conversation stays behind the Archive gate and the deletion is queued in `pending.json` to finish on the **next DSH start**. Conversation trash lists those pending sessions explicitly, and the toast says “Archived; deletion will finish the next time DSH starts” instead of pretending the session is already in Trash.
 5. The **Trash** button with a count at the sidebar foot opens **Conversation trash**:
    - **Restore** moves the original directory back to its original place and restores its relative position in the project plus its archived/pinned flags from deletion time.
    - **Delete permanently** removes one entry after confirmation.
@@ -107,6 +107,7 @@ Edit the `conversation-kit` row in the profile’s `cordis.patch.yml` (or the pl
 - **Storage:** `$DSH_HOME/trash/dsh-conversation-kit/sessions/<timestamp>-<sessionId>-<nonce>/`
   - `manifest.json`: title, deletion time, size, original relative directory, project snapshot and archived/pinned state;
   - `session/`: the whole original session directory, moved intact (`session.v4.jsonl.zstd` or `session.v4.jsonl`).
+- **Deferred deletion record:** `$DSH_HOME/trash/dsh-conversation-kit/pending.json` (written only when the writer-close seam is unavailable or a move is interrupted; it stores session ID, title, mode, original archived/pinned state and reason). Host startup processes it before serving the trash; a successful move becomes a normal trash entry, while permanent mode deletes it directly.
 - Moves use same-volume `rename`: write the manifest and move the session into a `.staging-*` directory first, then atomically rename that directory to the final entry. Startup attempts to recover crash-interrupted staging entries.
 - **API:** only authenticated same-origin `POST /api/conversation-kit/*` routes via DSH `connection.fetch`. Exact Fetch routes accept only the Host **owner** principal and are protected by DSH’s Origin/Host/same-site checks. The plugin opens no port and makes no outbound network requests.
 - **No agent tools:** models/subagents cannot call delete, restore or history editing. Only the signed-in Desktop owner through the UI can.
@@ -119,7 +120,8 @@ Edit the `conversation-kit` row in the profile’s `cordis.patch.yml` (or the pl
 ```text
 index.js                      Host entry: Config + seven authenticated Fetch routes
 src/host/edit.js              in-place edit state machine, real loop hooks, replacement, recovery
-src/host/trash.js             trash move/list/restore/purge/empty/staging recovery
+src/host/trash.js             trash move/list/restore/purge/empty/staging recovery, deferred deletions
+src/host/session-fence.js     rc.4 writer close and in-memory Agent+Session removal; fallback handoff
 src/host/paths.js             DSH_HOME paths and id/manifest/relative-path validation
 src/host/config.js            standard-schema validation for trashRetentionDays
 src/host/errors.js            stable error codes and HTTP statuses
@@ -149,13 +151,25 @@ The old text remains in the append-only raw log; it is simply no longer part of 
 - It clears the `sessionProjectionCache` in-memory table entry and on-disk file (with a bounded repeat-delete window of up to ~600 ms so a final checkpoint written on `session/disposed` cannot reappear after deletion).
 - Restore checks for id/directory conflicts, moves the directory back, calls `attachSession` + `insertSessionBefore`, restores archive or pin state, attempts to emit `api-session/added`, and the Client also refreshes its session list.
 
+### Why a conversation opened in this Host can also be deleted
+
+DSH 0.3.0-rc.4’s `dsh-api-session-controller` takes only `ctx.agents.resume(...).agent` from `AgentHandle` and discards the handle. Closing a Client view or archiving therefore does not dispose the Host Agent; it stays in the current Host process until restart. The old implementation waited for `sessions.get(id)` / `agents.get(id)` to disappear, so every conversation opened in this Host hit a 5-second timeout.
+
+The fixed order is:
+
+1. Admission still requires an `idle` Agent and empty `nextTurn`/`nextStep` queues; running/queued sessions return `SESSION_BUSY` without touching files.
+2. With the Archive gate active, flush the session and record the original project, archived and pinned state.
+3. `fenceLiveSession` closes every write handle for the session and waits for `close()`/`closeCompletion()`, proving that no write handle remains in `writers`/`openHandles`. It then evicts the exact Agent from the Agent registry and detaches the Session from the Session store (which emits `session/disposed` → `api-session/removed`, removes it from the list, and makes further appends on the old Agent impossible).
+4. Only after all of that succeeds does the Host `rename` the session directory. The old Agent shell may still be owned by the DSH loop until Host shutdown, but it cannot be resolved by id, cannot write, and is not reused when the restored conversation is reopened.
+5. If any seam in step 3 is unavailable or writer close fails, staging is rolled back, `pending.json` records the deletion and the Archive gate stays active. Conversation trash shows it as pending; the next Host start has no old Agent and completes the deletion.
+
 ## Verification
 
 ### Verified on this machine (DSH Desktop 0.3.0-rc.4, 2026-12-20)
 
 - **Plugin load:** `dsh-conversation-kit` Host fiber `active`; official `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.4` installed and fiber `active`. Live Client slot registries show this plugin’s occupants in `sidebar.workspaces.session.menu.item`, `conversation.chat.user-actions`, `sidebar.footer.action` and `shell.overlay`.
 - **Real DSH AgentLoop (not a fake loop):** `test/edit-real-loop.test.mjs` mounts the production `SessionStore`, projections, system prompt, tools, AgentRegistry and AgentLoop with only the model stream replaced by a scripted adapter. It covers editing the last, first and middle message; turn numbers, unchanged session id and raw-log retention; current surface and model requests excluding the old tail; consecutive edits; zero-event rejection of missing/non-text/empty/malformed requests; refusal while generating (`SESSION_BUSY`) and with an active Goal; `validateSessionLog` validity; a new request series and correct system-prompt rebuild.
-- **Real JSONL persistence + trash:** `test/trash-integration.test.mjs` uses the actual `@deepseek-ai/dsh-session-persistence-jsonl` package and an in-memory Workspace-service stand-in. It covers move/list/restore/purge/empty, immediate permanent deletion, opt-in retention sweep, project order, archive/pin state, projection-cache cleanup, `api-session/removed`, restore conflict, damaged entries, an unused blank conversation, refusal while running and traversal rejection. All pass.
+- **Real JSONL persistence + trash (real Host Agents retained):** `test/trash-integration.test.mjs` uses the actual `@deepseek-ai/dsh-session-persistence-jsonl` package, real AgentLoop/AgentRegistry/SessionStore and an in-memory Workspace-service stand-in. Sessions are opened through real `ctx.agents.create` and **`handle.dispose()` is never called** before `session.trash`. It covers: deleting a conversation opened in this Host (immediate path, not pending), zero remaining write handles, Agent/Session registrations removed, no ghost live Session, restoring then reopening with real `ctx.agents.resume` and continuing the conversation, immediate permanent deletion, blank session, running refusal; plus retention sweep, project order, archived/pinned state, projection-cache cleanup, `api-session/removed`, restore conflicts, damaged entries and traversal rejection. A separate regression hides the writer seam, asserts `pending:true` with the file and Archive gate kept, then simulates the next Host start and verifies `processPendingDeletions` completes the move and restore. All pass.
 - **Client logic:** `test/client-visibility.test.mjs` covers cut hiding, multiple cuts, incremental markers, whole-turn `turn-process` hiding, marker matching and target classification. `test/client-ui.test.mjs` mounts the real components under jsdom + React 19 and covers delete confirmation/permanent confirmation, busy/queued disablement, localized errors, edit prefill/warning/`Ctrl+Enter`/submitting/committed-failure copy, trash list/restore/purge/empty/damaged/empty/loading/retry, footer wide/rail layouts, the pencil button and toast actions.
 
 ### Not yet verified
@@ -163,7 +177,7 @@ The old text remains in the append-only raw log; it is simply no longer part of 
 - **Real-window pixel/visual review and screenshots:** the desktop CUA consent request timed out in this environment, so no click/screenshot-level review of the running DSH window was possible, and no product screenshot is included. `docs/preview*.svg` are original explanatory illustrations for the detail page, **not runtime screenshots**. Final appearance, light/dark themes and narrow-sidebar layout need the user’s visual review on the Desktop app.
 - **Full edit flow inside an official sidechat tab:** sidechat is installed and active; our shared slot/Chat-wrapper logic is expected to work there, but no click-level end-to-end test inside a real sidechat tab was completed.
 - **Cross-restart restore on the real Desktop profile:** covered with real JSONL persistence in a temporary directory; not yet repeated against the user’s existing desktop profile (to avoid touching existing conversations).
-- **Deleting a conversation still retained by a view (including the current one):** the Client calls `uiWorkspace.archiveSession` to close/archive it before the Host moves the files. The real `uiWorkspace` supplies this path, but no Desktop click-level test was run. Closed-session and trash flows are covered by automation.
+- **Clicking delete on an opened conversation in the real Desktop window:** the Host side — real Agent retained, deletion/restore/reopen — is covered by automation. The full click chain where the Client first calls the real `uiWorkspace.archiveSession` to close/archive the current or another view and then asks the Host is still not tested in a real window because Desktop CUA authorization timed out. On failure the Client tries to undo the temporary archive. If that combination misbehaves in the real window, report the DSH logs and symptoms.
 - **Search index and real-page cold recovery:** projection-cache removal is tested; the `session-query-sqlite` search index relies on DSH’s own reconciliation on the next query and was not exercised end-to-end with a real search. Edit cuts are verified in the real loop’s log/surface layer and in jsdom component tests; actual browser refresh/reconnect/paging behavior remains part of the pending visual review.
 - **POSIX / macOS / other DSH versions:** untested.
 - **npm publication / GitHub repository / actual Actions run:** intentionally not done pending the user’s approval; the CI file is a prepared workflow only.
@@ -179,7 +193,7 @@ npm test
 `npm test` uses Node’s built-in `node:test` and needs no build step:
 
 - `test/edit-real-loop.test.mjs` — editing on the real DSH 0.3.0-rc.4 AgentLoop;
-- `test/trash-integration.test.mjs` — real JSONL persistence + trash lifecycle;
+- `test/trash-integration.test.mjs` — real JSONL persistence + trash lifecycle, including live-Host-Agent deletion without manual dispose and the pending fallback/next-start completion;
 - `test/client-visibility.test.mjs` — edit-cut visibility wrapper and marker definition;
 - `test/client-ui.test.mjs` — real components under jsdom + React 19;
 - `test/client-actions.test.mjs` — Client action state machine against a mocked same-origin API (partial-result notices, archive/release handshake and rollback);
@@ -195,6 +209,8 @@ Tests create a private temporary `DSH_HOME` and never read or modify your real c
 - The raw append-only log still contains old records, so editing is not erasure; permanent deletion is not secure erase either. Global usage/statistics, exports and audit views that fold the whole raw log may still include hidden turns, while the current view, Turn navigation and model context do not.
 - Pin state is restored, but pin-list internal ordering may not be exact.
 - Automatic retention cleanup is off by default; when enabled, expired entries are permanently deleted without confirmation.
+- Deleting an opened conversation depends on rc.4 persistence/Agent/Session private seams (feature-detected); if unavailable it becomes `pending.json` and waits for the next Host start instead of deleting immediately. Pending entries currently have no separate “cancel pending deletion” button.
+- The deleted conversation’s old Agent shell may remain owned by the DSH AgentLoop until Host shutdown (there is no public synchronous destroy path). It has been removed from the registry and Session store and its writer is closed, so it cannot write or be reopened; it disappears completely on restart.
 - Official sidechat remains an experimental package; see its own npm README for its limits.
 
 ## License and acknowledgements
