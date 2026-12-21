@@ -84,6 +84,19 @@ v0.2 chooses **direct permanent deletion like the DeepSeek web app**. It removes
 
 ## Install / update
 
+**Install the exact version `dsh-conversation-kit@0.2.1`**, not just the bare package name:
+
+- **GUI**: DSH → **Plugins** → add plugin → `dsh-conversation-kit@0.2.1`.
+- **CLI**:
+
+```sh
+dsh plugin --profile desktop add dsh-conversation-kit@0.2.1
+```
+
+> **Why pin the version?** pnpm 11 enables `minimumReleaseAge: 1440` by default (a 24-hour release-age cooldown). A version published less than 24 hours ago is skipped when pnpm resolves a plain package name or range, so bare `dsh-conversation-kit` may temporarily resolve to the older `0.1.0` (the old Trash UI). An exact version installs `0.2.1` immediately; after about 24 hours the bare name resolves to the current release too. This is pnpm’s release-age policy, not a wrong npm `latest` tag.
+
+### Or install from a local checkout
+
 Repository and releases: [github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit).
 
 ```sh

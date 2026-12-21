@@ -84,6 +84,19 @@ v0.2 选择的是「像 DS 网页版一样直接删除」，所以 **v0.1 的回
 
 ## 安装 / 更新
 
+**推荐安装明确版本 `dsh-conversation-kit@0.2.1`**，不要只写包名：
+
+- **图形界面**：DSH → **插件（Plugins）** → 添加插件 → 输入 `dsh-conversation-kit@0.2.1`。
+- **命令行**：
+
+```sh
+dsh plugin --profile desktop add dsh-conversation-kit@0.2.1
+```
+
+> **为什么要带版本号？** pnpm 11 默认启用 `minimumReleaseAge: 1440`（24 小时冷静期）。刚发布不满 24 小时的版本不会被普通包名或版本范围解析选中，所以裸包名 `dsh-conversation-kit` 可能暂时装到旧的 `0.1.0`（旧回收站界面）。写精确版本号可以立即装到 `0.2.1`；大约 24 小时后，裸包名也会自然解析到新版。这是 pnpm 的发布年龄策略，不是 npm 的 `latest` 标签有误。
+
+### 或者从本地源码安装
+
 仓库与发布：[github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit)。
 
 ```sh
