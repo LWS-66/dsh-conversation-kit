@@ -1,6 +1,6 @@
 {
   "name": "dsh-conversation-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "DeepSeek 网页版风格的 DSH 会话工具箱：原位编辑消息并重新发送，以及直接永久删除会话。",
   "license": "MIT",
   "homepage": "https://github.com/LWS-66/dsh-conversation-kit#readme",

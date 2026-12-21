@@ -5,12 +5,20 @@
 
 给 DeepSeek Harness（DSH）补上 DeepSeek 网页版里很普通的两件事：**修改自己发过的消息**，以及**删除不要的对话**。
 
-[English](README.en.md) · [更新日志](CHANGELOG.md) · [安全说明](SECURITY.md) · [第三方致谢](NOTICE.md)
+[English](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/README.en.md) · [更新日志](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/CHANGELOG.md) · [安全说明](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/SECURITY.md) · [第三方致谢](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/NOTICE.md)
 
-> **状态：v0.2.0（2026-12-21）— 已在 GitHub 和 npm 发布。** · 已验证 DSH Desktop **0.3.0-rc.4**（Windows 11）。
-> npm：[`dsh-conversation-kit@0.2.0`](https://www.npmjs.com/package/dsh-conversation-kit)。
+> **状态：v0.2.1（2026-12-21）— 已在 GitHub 和 npm 发布。** · 已验证 DSH Desktop **0.3.0-rc.4**（Windows 11）。
+> npm：[`dsh-conversation-kit@0.2.1`](https://www.npmjs.com/package/dsh-conversation-kit)。
 
-![界面示意：原消息位置变成普通输入框，以及一个极简的删除确认框](docs/preview.zh.svg)
+## 项目亮点
+
+- **不改 DSH 本体，纯插件接入真实 Agent 产品**：Host 鉴权同源路由 + Client 原生主题界面，同一个 npm 包交付，无运行时依赖。
+- **在追加式日志上原位改写对话**：编辑后在同一会话重新生成，不 fork，会话 ID、标题和侧边栏位置不变；旧轮次通过 surface replace 从当前视图与模型上下文中隐藏。
+- **安全删除已打开的会话**：先临时归档、刷盘，围栏持久化 writer 并摘除 Agent / Session 注册，再移除日志、工作区引用与投影缓存；底层接缝不可用时明确降级为下次启动完成。
+- **真实环境验证**：38 项自动测试覆盖真实 AgentLoop、JSONL 持久化与 React DOM；在真实 DSH Desktop 0.3.0-rc.4 窗口手工验证编辑重发和永久删除；CI 覆盖 Node 22 / 24。
+- **完整交付**：从实现、测试、真实截图、双语文档到 GitHub Release 与 npm 发布，并完成了一次从可恢复回收站到极简永久删除界面的重构。
+
+![界面示意：原消息位置变成普通输入框，以及一个极简的删除确认框](https://raw.githubusercontent.com/LWS-66/dsh-conversation-kit/v0.2.1/docs/preview.zh.svg)
 
 ## v0.2：去掉花哨界面，只留普通操作
 
@@ -41,15 +49,15 @@
 
 ## 实际运行截图
 
-以下为 v0.2.0 安装后在真实 DSH Desktop 0.3.0-rc.4 中验证时的截图（2026-12-21，中文、深色主题）；只使用临时演示对话并裁切到插件界面。
+以下为 v0.2.0 安装后在真实 DSH Desktop 0.3.0-rc.4 中验证时的截图（2026-12-21，中文、深色主题）；v0.2.1 只修文档与发布展示，界面不变。只使用临时演示对话并裁切到插件界面。
 
 **原位编辑 — 原消息位置直接变成输入框**
 
-![原位编辑输入框](docs/screenshots/inline-edit.png)
+![原位编辑输入框](https://raw.githubusercontent.com/LWS-66/dsh-conversation-kit/v0.2.1/docs/screenshots/inline-edit.png)
 
 **直接永久删除 — 只有标题、一句说明和两个按钮**
 
-![永久删除确认框](docs/screenshots/delete-confirm.png)
+![永久删除确认框](https://raw.githubusercontent.com/LWS-66/dsh-conversation-kit/v0.2.1/docs/screenshots/delete-confirm.png)
 
 ## 从 v0.1.0 升级：破坏性变化
 
@@ -114,4 +122,4 @@ npm pack --dry-run --ignore-scripts
 
 ## 许可与致谢
 
-MIT。社区项目的参考与致谢见 [NOTICE.md](NOTICE.md)。本项目与 DeepSeek 官方没有关联；DeepSeek、DeepSeek Harness 是其各自权利人的名称。
+MIT。社区项目的参考与致谢见 [NOTICE.md](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/NOTICE.md)。本项目与 DeepSeek 官方没有关联；DeepSeek、DeepSeek Harness 是其各自权利人的名称。

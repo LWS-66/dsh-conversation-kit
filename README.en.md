@@ -5,12 +5,20 @@
 
 Two ordinary DeepSeek-web conveniences for DeepSeek Harness (DSH): **edit a message you sent** and **delete a conversation you no longer want**.
 
-[中文](README.md) · [Changelog](CHANGELOG.md) · [Security notes](SECURITY.md) · [Notices](NOTICE.md)
+[中文](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/README.md) · [Changelog](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/CHANGELOG.md) · [Security notes](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/SECURITY.md) · [Notices](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/NOTICE.md)
 
-> **Status: v0.2.0 — released on GitHub and npm, 2026-12-21.** Verified against DSH Desktop **0.3.0-rc.4** on Windows 11.
-> npm: [`dsh-conversation-kit@0.2.0`](https://www.npmjs.com/package/dsh-conversation-kit).
+> **Status: v0.2.1 — released on GitHub and npm, 2026-12-21.** Verified against DSH Desktop **0.3.0-rc.4** on Windows 11.
+> npm: [`dsh-conversation-kit@0.2.1`](https://www.npmjs.com/package/dsh-conversation-kit).
 
-![UI sketch: the message bubble becomes a plain inline input, and a minimal delete confirmation](docs/preview.svg)
+## Highlights
+
+- **A real Agent-product plugin without changing DSH itself**: authenticated same-origin Host routes plus a native-theme Client UI, delivered in one npm package with no runtime dependencies.
+- **In-place conversation rewriting on an append-only log**: the edit regenerates in the same conversation without forking; id, title and sidebar position stay unchanged, while old turns are hidden from the active view and model context via surface replacement.
+- **Safe deletion of an open conversation**: temporarily archive and flush, fence the persistence writer and evict Agent/Session registrations, then remove the log, workspace references and projection cache. If a low-level seam is unavailable, the operation explicitly falls back to finishing on the next start.
+- **Verified in a real environment**: 38 automated tests cover the real AgentLoop, JSONL persistence and React DOM; edit-resend and permanent deletion were checked in a real DSH Desktop 0.3.0-rc.4 window; CI runs on Node 22 and 24.
+- **End-to-end delivery**: implementation, tests, real screenshots, bilingual documentation, GitHub Releases and npm publishing, including a refactor from a recoverable trash UI to a minimal permanent-delete UI.
+
+![UI sketch: the message bubble becomes a plain inline input, and a minimal delete confirmation](https://raw.githubusercontent.com/LWS-66/dsh-conversation-kit/v0.2.1/docs/preview.svg)
 
 ## v0.2 — DeepSeek-web-style, nothing extra
 
@@ -41,15 +49,15 @@ The interface uses only DSH’s native fonts, theme tokens, text, inputs and but
 
 ## Real DSH Desktop screenshots
 
-Captured from the installed v0.2.0 in a real DSH Desktop 0.3.0-rc.4 window on 2026-12-21 (Chinese UI, dark theme). Only a temporary demo conversation is shown; images are cropped to the plugin surface.
+Captured from the installed v0.2.0 in a real DSH Desktop 0.3.0-rc.4 window on 2026-12-21 (Chinese UI, dark theme). v0.2.1 only fixes documentation and publishing presentation; the UI is unchanged. Only a temporary demo conversation is shown; images are cropped to the plugin surface.
 
 **Inline edit — the original message position becomes a plain input**
 
-![Inline message editor](docs/screenshots/inline-edit.png)
+![Inline message editor](https://raw.githubusercontent.com/LWS-66/dsh-conversation-kit/v0.2.1/docs/screenshots/inline-edit.png)
 
 **Permanent delete — a title, one short line, two buttons**
 
-![Delete confirmation](docs/screenshots/delete-confirm.png)
+![Delete confirmation](https://raw.githubusercontent.com/LWS-66/dsh-conversation-kit/v0.2.1/docs/screenshots/delete-confirm.png)
 
 ## Upgrading from v0.1.0 — breaking changes
 
@@ -114,4 +122,4 @@ Main files:
 
 ## License and acknowledgements
 
-MIT. See [NOTICE.md](NOTICE.md) for community prior art. This project is not affiliated with DeepSeek; DeepSeek and DeepSeek Harness are names of their respective owners.
+MIT. See [NOTICE.md](https://github.com/LWS-66/dsh-conversation-kit/blob/v0.2.1/NOTICE.md) for community prior art. This project is not affiliated with DeepSeek; DeepSeek and DeepSeek Harness are names of their respective owners.

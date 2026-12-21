@@ -2,6 +2,18 @@
 
 本文件记录 DSH 会话工具箱的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本规范](https://semver.org/lang/zh-CN/)。
 
+## [0.2.1] — 2026-12-21
+
+文档与发布展示修复，**没有功能变化**，代码和运行时行为与 0.2.0 相同。
+
+### 修复
+
+- README 中的示意图、真实截图和文档链接改为带版本的 GitHub 绝对地址，修复 npm 网页版 README 上插图显示为破图的问题。
+- README 第一屏新增「项目亮点 / Highlights」，概括插件架构、追加式日志原位编辑、打开会话的安全删除、真实环境验证和完整交付。
+- CI 测试步骤名称里的过期措辞 “JSONL trash” 改为 “JSONL persistence”。
+- 补充 GitHub 仓库 topics，便于检索。
+- 版本号升至 0.2.1，同步发布到 GitHub 和 npm（`latest`）。
+
 ## [0.2.0] — 2026-12-21
 
 DeepSeek 网页版风格的界面版本。已针对 DSH Desktop **0.3.0-rc.4** 验证。

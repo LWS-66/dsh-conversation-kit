@@ -28,7 +28,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Validate manifest and display metadata
         run: npm run check:manifest
-      - name: Run tests (real DSH loop, JSONL trash, React DOM)
+      - name: Run tests (real DSH loop, JSONL persistence, React DOM)
         run: npm test
       - name: Verify packed file list
         run: npm pack --dry-run --ignore-scripts
