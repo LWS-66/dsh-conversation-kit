@@ -1,13 +1,14 @@
 # DSH Conversation Kit (`dsh-conversation-kit`)
 
 [![CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/dsh-conversation-kit.svg?color=cb3837)](https://www.npmjs.com/package/dsh-conversation-kit)
 
 Two ordinary DeepSeek-web conveniences for DeepSeek Harness (DSH): **edit a message you sent** and **delete a conversation you no longer want**.
 
 [中文](README.md) · [Changelog](CHANGELOG.md) · [Security notes](SECURITY.md) · [Notices](NOTICE.md)
 
-> **Status: v0.2.0 — released on GitHub, 2026-12-21.** Verified against DSH Desktop **0.3.0-rc.4** on Windows 11.
-> The npm `dsh-conversation-kit@0.1.0` package is the older trash-panel UI, not this release.
+> **Status: v0.2.0 — released on GitHub and npm, 2026-12-21.** Verified against DSH Desktop **0.3.0-rc.4** on Windows 11.
+> npm: [`dsh-conversation-kit@0.2.0`](https://www.npmjs.com/package/dsh-conversation-kit).
 
 ![UI sketch: the message bubble becomes a plain inline input, and a minimal delete confirmation](docs/preview.svg)
 

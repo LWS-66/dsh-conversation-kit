@@ -1,13 +1,14 @@
 # DSH 会话工具箱（dsh-conversation-kit）
 
 [![CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/dsh-conversation-kit.svg?color=cb3837)](https://www.npmjs.com/package/dsh-conversation-kit)
 
 给 DeepSeek Harness（DSH）补上 DeepSeek 网页版里很普通的两件事：**修改自己发过的消息**，以及**删除不要的对话**。
 
 [English](README.en.md) · [更新日志](CHANGELOG.md) · [安全说明](SECURITY.md) · [第三方致谢](NOTICE.md)
 
-> **状态：v0.2.0（2026-12-21，GitHub 发布）** · 已验证 DSH Desktop **0.3.0-rc.4**（Windows 11）。
-> npm 上的 `dsh-conversation-kit@0.1.0` 是带回收站的旧界面，不是这一版。
+> **状态：v0.2.0（2026-12-21）— 已在 GitHub 和 npm 发布。** · 已验证 DSH Desktop **0.3.0-rc.4**（Windows 11）。
+> npm：[`dsh-conversation-kit@0.2.0`](https://www.npmjs.com/package/dsh-conversation-kit)。
 
 ![界面示意：原消息位置变成普通输入框，以及一个极简的删除确认框](docs/preview.zh.svg)
 
