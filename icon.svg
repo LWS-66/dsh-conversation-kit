@@ -1,25 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
-  <defs>
-    <linearGradient id="convkit-bubble" x1="5" y1="6" x2="27.5" y2="28.5" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#36C4B7"/>
-      <stop offset=".55" stop-color="#2E9DCD"/>
-      <stop offset="1" stop-color="#3568D7"/>
-    </linearGradient>
-  </defs>
-  <!-- message bubble; its tail also reads as a soft speech pointer -->
-  <path d="M10.6 5.8 H20.6 A6 6 0 0 1 26.6 11.8 V17.1 A6 6 0 0 1 20.6 23.1 H15.5 L8.8 29.3 L10.2 23 A6 6 0 0 1 4.8 17.1 V11.8 A5.9 5.9 0 0 1 10.6 5.8 Z" fill="url(#convkit-bubble)"/>
-  <!-- message lines -->
-  <g fill="#F4FFFC">
-    <rect x="9.3" y="11" width="7.4" height="2.2" rx="1.1"/>
-    <rect x="9.3" y="15.4" width="4.9" height="2.2" rx="1.1"/>
-  </g>
-  <!-- restore / undo arrow (recoverable) -->
-  <g fill="none" stroke="#F4FFFC" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M21.7 7.9 L19.55 10.05 L21.7 12.2"/>
-    <path d="M19.9 10.05 H23.05 A1.75 1.75 0 0 1 23.05 13.55 H21.4"/>
-  </g>
-  <!-- warm pencil (edit and resend) -->
-  <g transform="translate(20.6 30.9) rotate(-45)">
+  <!-- Flat DeepSeek-web-style mark: one message bubble and a pencil. -->
+  <rect x="2" y="2" width="32" height="32" rx="9" fill="#3E78E8"/>
+  <path d="M11 8.5h13.5a5 5 0 0 1 5 5v3a5 5 0 0 1-5 5h-7.2L11 25.8v-4.3h-.2a5 5 0 0 1-5-5v-3a5 5 0 0 1 5-5z" fill="#F7FAFF"/>
+  <rect x="11.2" y="13" width="8.2" height="2.4" rx="1.2" fill="#3E78E8"/>
+  <rect x="11.2" y="17.4" width="5.4" height="2.4" rx="1.2" fill="#8AAEF3"/>
+  <g transform="translate(25.4 30.8) rotate(-45)">
     <path d="M0 0 L3.2 -2.25 L3.2 2.25 Z" fill="#FFE3B0"/>
     <path d="M3.2 -1.1 L3.2 1.1 L2.15 0 Z" fill="#6B4A2A"/>
     <rect x="3.4" y="-2.25" width="7.5" height="4.5" rx=".9" fill="#FFB24C"/>

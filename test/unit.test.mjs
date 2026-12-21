@@ -1,26 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resolve } from 'node:path'
-import { Config, resolveConfig } from '../src/host/config.js'
 import {
   EDIT_MARKER_PREFIX, entryNameFor, isInside, isSessionFileName, isValidEntryName, isValidSessionId,
   kitPaths, manifestSessionDir, safeRelativeDir, validateManifest,
 } from '../src/host/paths.js'
-
-test('config defaults to automatic cleanup off and validates its bounded integer', () => {
-  assert.deepEqual(resolveConfig(undefined), { trashRetentionDays: 0 })
-  assert.deepEqual(resolveConfig({}), { trashRetentionDays: 0 })
-  assert.deepEqual(resolveConfig({ trashRetentionDays: 30 }), { trashRetentionDays: 30 })
-  assert.deepEqual(resolveConfig({ trashRetentionDays: 3650 }), { trashRetentionDays: 3650 })
-  for (const bad of [-1, 1.5, 3651, '30', Number.NaN, null, [], 'yes']) {
-    assert.throws(() => resolveConfig({ trashRetentionDays: bad }), TypeError, `rejects ${String(bad)}`)
-  }
-  assert.throws(() => resolveConfig([]), TypeError)
-  assert.throws(() => resolveConfig('x'), TypeError)
-  // Cordis' standard-schema shape.
-  assert.deepEqual(Config['~standard'].validate({ trashRetentionDays: 7 }), { value: { trashRetentionDays: 7 } })
-  assert.equal(Config['~standard'].version, 1)
-})
 
 test('ids and entry names reject path syntax and traversal', () => {
   for (const good of ['session-1234', '0c6a2c05-102f-4434-a898-b5cccf272099', 'A_b-9', 'a.b']) assert.equal(isValidSessionId(good), true, good)

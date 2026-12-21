@@ -106,7 +106,7 @@ try {
   note(`cordis.patch.yml: ${error.message}`)
 }
 
-for (const codeFile of ['index.js', 'client.js', 'src/host/edit.js', 'src/host/trash.js', 'src/host/paths.js', 'src/host/config.js', 'src/host/errors.js', 'scripts/check-manifest.mjs']) {
+for (const codeFile of ['index.js', 'client.js', 'src/host/edit.js', 'src/host/trash.js', 'src/host/paths.js', 'src/host/errors.js', 'scripts/check-manifest.mjs']) {
   if (await mustExist(codeFile)) {
     const text = await read(codeFile)
     if (codeFile.startsWith('src/host/') || codeFile === 'index.js') {

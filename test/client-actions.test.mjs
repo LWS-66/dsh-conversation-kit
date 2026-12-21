@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import test, { beforeEach, afterEach } from 'node:test'
+import test, { beforeEach } from 'node:test'
 import { JSDOM } from 'jsdom'
 
 // A complete-enough Client context to run apply() and its real action closures
-// against a mocked same-origin HTTP fetch. This covers the state transitions
-// between dialogs, trash notices, toasts and the archive/release handshake.
+// against a mocked same-origin HTTP fetch. Covers the permanent-delete path,
+// archive rollback, inline-edit state and the absence of background trash work.
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
 for (const key of ['window', 'document', 'HTMLElement', 'Element', 'Node', 'MutationObserver', 'KeyboardEvent', 'MouseEvent', 'Event', 'getComputedStyle']) {
   globalThis[key] = dom.window[key]
@@ -24,25 +24,26 @@ function t(key, vars = {}) {
 }
 
 let routes
-let requests
 let uiWorkspace
 let ctx
 let actions
-let regs
+let registrations
 let fetchCalls
+let refreshCount
+let officialUserComponent
+let nodeEntries
 
 function resetStores() {
   stores.deleteStore.set(null)
   stores.editStore.set(null)
-  stores.toastStore.set(null)
-  kit.dismissToast()
-  stores.trashStore.set({ open: false, loading: false, loaded: true, error: null, busy: null, confirm: null, notice: null, items: [], totalBytes: 0, corrupt: 0 })
 }
 
-async function applyClient() {
-  const slots = new Map()
-  regs = slots
+function applyClient() {
+  registrations = new Map()
   fetchCalls = []
+  refreshCount = 0
+  officialUserComponent = function OfficialUserNode() { return null }
+  nodeEntries = [{ options: { key: 'user' }, component: officialUserComponent }]
   uiWorkspace = {
     calls: [],
     async archiveSession(id) { this.calls.push(['archiveSession', id]) },
@@ -51,25 +52,23 @@ async function applyClient() {
   }
   ctx = {
     effect(fn) { const dispose = fn(); return () => { if (typeof dispose === 'function') dispose() } },
-    on() { return () => {} },
     get(name) { return name === 'uiWorkspace' ? uiWorkspace : undefined },
     locale: { bind: () => t, register: () => () => {} },
-    sessions: {
-      list: { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} },
-      async refresh() {},
-    },
+    sessions: { async refresh() { refreshCount += 1 } },
     uiConversation: {
       events: { register: () => () => {} },
       views: { entries: () => [], subscribe: () => () => {} },
     },
     slots: {
       inject(_name, callback) { return callback() },
-      register(options) { slots.set(options.name, options); return () => {} },
+      register(options, component) { registrations.set(options.name, { options, component }); return () => {} },
+      entries(key) { return key === 'conversation.chat.node' ? nodeEntries : [] },
+      subscribe() { return () => {} },
+      records: new Map(),
     },
   }
   mod.apply(ctx)
-  actions = slots.get('sidebar.footer.action').inject().actions
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  actions = registrations.get('sidebar.workspaces.session.menu.item').options.inject().actions
 }
 
 globalThis.fetch = async (url, init = {}) => {
@@ -79,163 +78,147 @@ globalThis.fetch = async (url, init = {}) => {
   const key = path.replace(/^api\/conversation-kit\//, '')
   const handler = routes[key]
   if (handler === undefined) throw new Error(`unexpected fetch ${path}`)
-  let result = handler(body)
+  const result = await handler(body)
   if (result instanceof Error) {
     return new Response(JSON.stringify({ ok: false, error: { code: result.code ?? 'ERROR', message: result.message, committed: result.committed === true } }), { status: result.status ?? 500, headers: { 'content-type': 'application/json' } })
   }
   return new Response(JSON.stringify({ ok: true, ...result }), { status: 200, headers: { 'content-type': 'application/json' } })
 }
 
-beforeEach(async () => {
+const preview = { sessionId: 's1', title: 'T', workspace: null, live: false, running: false, queued: false, archived: false, pinned: false, sizeBytes: 10, blockCode: null }
+
+beforeEach(() => {
   resetStores()
   routes = {
-    'trash.list': () => ({ items: [], totalBytes: 0, corrupt: 0 }),
-    'trash.empty': () => ({ result: { removed: 0, failed: [] } }),
-    'trash.purge': () => ({ result: { removed: true } }),
-    'trash.restore': () => ({ result: { restored: true, warnings: [] } }),
-    'session.trash': () => ({ result: { cacheCleared: true } }),
-    'session.preview': () => ({ preview: { sessionId: 's', title: 'T', workspace: null, live: false, running: false, queued: false, archived: false, pinned: false, sizeBytes: 1 } }),
+    'session.preview': () => ({ preview }),
+    'session.delete': () => ({ result: { cacheCleared: true, permanent: true } }),
+    'message.edit': () => ({ admitted: true }),
   }
-  await applyClient()
+  applyClient()
 })
 
-afterEach(() => {
-  kit.dismissToast()
+test('new UI registers only delete menu, pencil and the small overlay; page load makes no background trash request', () => {
+  assert.deepEqual([...registrations.keys()].sort(), ['conversation.chat.user-actions', 'shell.overlay', 'sidebar.workspaces.session.menu.item'])
+  assert.deepEqual([...registrations.values()].map((registration) => registration.options.id).sort(), ['conversation-kit.delete', 'conversation-kit.edit', 'conversation-kit.overlay'])
+  assert.equal(registrations.has('sidebar.footer.action'), false, 'no persistent trash button in the sidebar footer')
+  assert.equal(fetchCalls.length, 0, 'no count/list polling or other work on load')
+  assert.notEqual(nodeEntries[0].component, officialUserComponent, 'official user node renderer is wrapped for in-place editing')
 })
 
-test('page-load count fetch is quiet; opening the trash explicitly asks the Host to sweep expired entries', async () => {
-  assert.equal(fetchCalls[0].path, 'api/conversation-kit/trash.list')
-  assert.deepEqual(fetchCalls[0].body, {}, 'initial background fetch does not ask for retention sweep')
-  await actions.openTrash()
+test('opening delete loads a preview first and only then shows the confirmation state', async () => {
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  routes['session.preview'] = async () => { await gate; return { preview } }
+  actions.openDelete('s1', 'T')
+  assert.equal(fetchCalls.length, 1)
+  assert.equal(fetchCalls[0].path, 'api/conversation-kit/session.preview')
+  assert.deepEqual(fetchCalls[0].body, { sessionId: 's1' })
+  assert.equal(stores.deleteStore.get().status, 'loading')
+  assert.equal(stores.deleteStore.get().preview, null)
+  release()
   await new Promise((resolve) => setTimeout(resolve, 0))
-  const listCalls = fetchCalls.filter((call) => call.path.endsWith('/trash.list'))
-  assert.equal(listCalls.length >= 2, true)
-  assert.deepEqual(listCalls.at(-1).body, { sweep: true }, 'explicit open asks for sweep')
-  assert.equal(stores.trashStore.get().open, true)
-  actions.closeTrash()
-  assert.equal(stores.trashStore.get().open, false)
+  assert.equal(stores.deleteStore.get().status, 'ready')
+  assert.equal(stores.deleteStore.get().preview.sessionId, 's1')
+  actions.closeDelete()
+  assert.equal(stores.deleteStore.get(), null)
 })
 
-test('restore warnings and partial empty results become persistent notices and warning toasts, not success claims', async () => {
-  routes['trash.restore'] = () => ({ result: { restored: true, warnings: ['Original project no longer exists; restored without a project.'] } })
-  stores.trashStore.set({
-    ...stores.trashStore.get(), open: true, items: [{ entryId: 'e1', corrupt: false, title: 'A' }], loaded: true,
-  })
-  await actions.restoreEntry('e1')
-  assert.equal(stores.trashStore.get().notice.kind, 'restore-warnings')
-  assert.deepEqual(stores.trashStore.get().notice.warnings, ['Original project no longer exists; restored without a project.'])
-  assert.equal(stores.toastStore.get().key, 'toast.restoredPartial')
-  assert.equal(stores.toastStore.get().tone, 'warning')
-  assert.equal(stores.trashStore.get().busy, null)
+test('preview failure surfaces as an error state; a busy preview can never start submitDelete', async () => {
+  routes['session.preview'] = () => Object.assign(new Error('gone'), { code: 'SESSION_NOT_FOUND', status: 404 })
+  actions.openDelete('s1', 'T')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(stores.deleteStore.get().status, 'error')
+  assert.equal(stores.deleteStore.get().error.code, 'SESSION_NOT_FOUND')
 
-  routes['trash.empty'] = () => ({ result: { removed: 2, failed: [{ entryId: 'entry-x', message: 'locked' }] } })
-  stores.trashStore.set({ ...stores.trashStore.get(), confirm: { kind: 'empty' }, notice: null })
-  await actions.confirmTrashAction()
-  assert.equal(stores.trashStore.get().notice.kind, 'empty-partial')
-  assert.equal(stores.trashStore.get().notice.removed, 2)
-  assert.deepEqual(stores.trashStore.get().notice.failed, [{ entryId: 'entry-x', message: 'locked' }])
-  assert.equal(stores.toastStore.get().key, 'toast.emptiedPartial')
-  assert.equal(stores.toastStore.get().tone, 'warning')
-  assert.equal(stores.trashStore.get().busy, null)
+  stores.deleteStore.set({ requestId: 9, sessionId: 's1', displayTitle: 'T', status: 'ready', preview: { ...preview, running: true }, busy: false, error: null })
+  const callsBefore = fetchCalls.length
+  await actions.submitDelete()
+  assert.equal(fetchCalls.length, callsBefore, 'blocked conversation never reaches the delete endpoint')
+  assert.equal(uiWorkspace.calls.length, 0)
 })
 
-test('clean restore keeps its toast; clean empty and purge are silent and clear old notices', async () => {
-  stores.trashStore.set({ ...stores.trashStore.get(), open: true, loaded: true, items: [{ entryId: 'e1', corrupt: false }], notice: { kind: 'move-cache-warning' } })
-  await actions.restoreEntry('e1')
-  assert.equal(stores.trashStore.get().notice, null)
-  assert.equal(stores.toastStore.get().key, 'toast.restored')
-  assert.equal(stores.toastStore.get().tone, 'success')
-
-  kit.dismissToast()
-  routes['trash.empty'] = () => ({ result: { removed: 3, failed: [] } })
-  stores.trashStore.set({ ...stores.trashStore.get(), confirm: { kind: 'empty' } })
-  await actions.confirmTrashAction()
-  assert.equal(stores.trashStore.get().notice, null)
-  assert.equal(stores.toastStore.get(), null, 'emptying successfully needs no success toast')
-
-  stores.trashStore.set({ ...stores.trashStore.get(), confirm: { kind: 'purge', entryId: 'e1', title: 'A' } })
-  await actions.confirmTrashAction()
-  assert.equal(stores.toastStore.get(), null, 'purging successfully needs no success toast')
-  assert.equal(stores.trashStore.get().busy, null)
-})
-
-test('moving a live current conversation archives and releases it first; a Host rejection rolls the temporary archive and pin back', async () => {
-  const preview = { sessionId: 's1', title: 'T', workspace: null, live: true, running: false, queued: false, archived: false, pinned: true, sizeBytes: 10, blockCode: null }
-  stores.deleteStore.set({ requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', preview, phase: 'confirm', busy: false, error: null })
+test('permanent delete archives a live current conversation first, then calls the permanent-only endpoint', async () => {
+  const live = { ...preview, live: true, pinned: true, workspace: { id: 'w1', title: 'Work' } }
+  stores.deleteStore.set({ requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', preview: live, busy: false, error: null })
   await actions.submitDelete()
   assert.deepEqual(uiWorkspace.calls, [['archiveSession', 's1']])
-  const trashCall = fetchCalls.find((call) => call.path.endsWith('/session.trash'))
-  assert.deepEqual(trashCall.body, { sessionId: 's1', permanent: false, prior: { archivedBefore: false, pinnedBefore: true } })
-  assert.equal(stores.deleteStore.get(), null)
-  assert.equal(stores.toastStore.get(), null, 'moving successfully needs no success toast')
+  const deleteCall = fetchCalls.find((call) => call.path.endsWith('/session.delete'))
+  assert.ok(deleteCall)
+  assert.deepEqual(deleteCall.body, { sessionId: 's1', prior: { archivedBefore: false, pinnedBefore: true } })
+  assert.equal('permanent' in deleteCall.body, false, 'the client cannot ask for the recoverable mode')
+  assert.equal(fetchCalls.some((call) => call.path.includes('trash.')), false)
+  assert.equal(stores.deleteStore.get(), null, 'clean deletion closes the dialog without a toast state')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(refreshCount, 1)
+})
 
-  // Rejection path: rollback must unarchive and re-pin.
-  kit.dismissToast()
-  uiWorkspace.calls.length = 0
-  stores.deleteStore.set({ requestId: 2, sessionId: 's1', displayTitle: 'T', status: 'ready', preview, phase: 'confirm', busy: false, error: null })
-  routes['session.trash'] = () => Object.assign(new Error('still in use'), { code: 'SESSION_IN_USE', status: 409 })
+test('a Host rejection rolls the temporary archive and pin back and leaves a retryable inline error', async () => {
+  const live = { ...preview, live: true, pinned: true }
+  stores.deleteStore.set({ requestId: 2, sessionId: 's1', displayTitle: 'T', status: 'ready', preview: live, busy: false, error: null })
+  routes['session.delete'] = () => Object.assign(new Error('still in use'), { code: 'SESSION_IN_USE', status: 409 })
   await actions.submitDelete()
   assert.deepEqual(uiWorkspace.calls, [['archiveSession', 's1'], ['unarchiveSession', 's1'], ['pinSession', 's1']])
   assert.equal(stores.deleteStore.get().busy, false)
   assert.equal(stores.deleteStore.get().error.code, 'SESSION_IN_USE')
-  assert.equal(stores.toastStore.get(), null)
+  assert.equal(stores.deleteStore.get().status, 'ready')
+  assert.equal(refreshCount, 0, 'failed deletion does not refresh the list')
 })
 
-test('a cache-cleanup warning after a move is still surfaced as a warning toast', async () => {
-  routes['session.trash'] = () => ({ result: { cacheCleared: false } })
-  stores.deleteStore.set({
-    requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', phase: 'confirm', busy: false, error: null,
-    preview: { sessionId: 's1', title: 'T', workspace: null, live: false, running: false, queued: false, archived: false, pinned: false, sizeBytes: 10, blockCode: null },
-  })
+test('deferred deletion and projection-cache warnings stay visible in the plain dialog until closed', async () => {
+  stores.deleteStore.set({ requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', preview: livePreview(), busy: false, error: null })
+  routes['session.delete'] = () => ({ result: { pending: true, pendingReason: 'writer-lifecycle-unavailable' } })
   await actions.submitDelete()
-  assert.equal(stores.deleteStore.get(), null)
-  assert.equal(stores.trashStore.get().notice.kind, 'move-cache-warning')
-  assert.equal(stores.toastStore.get().key, 'toast.movedCacheWarning')
-  assert.equal(stores.toastStore.get().tone, 'warning')
-})
-
-test('a successful permanent deletion closes the dialog without a success toast', async () => {
-  stores.deleteStore.set({
-    requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', phase: 'permanent', busy: false, error: null,
-    preview: { sessionId: 's1', title: 'T', workspace: null, live: false, running: false, queued: false, archived: false, pinned: false, sizeBytes: 10, blockCode: null },
-  })
-  await actions.submitDelete()
-  assert.equal(stores.deleteStore.get(), null)
-  assert.equal(stores.toastStore.get(), null, 'permanent deletion needs no success toast')
-  const trashCall = fetchCalls.find((call) => call.path.endsWith('/session.trash'))
-  assert.equal(trashCall.body.permanent, true)
-})
-
-test('a deferred deletion reports pending, not success, and is shown in the trash list', async () => {
-  routes['session.trash'] = () => ({ result: { pending: true, pendingReason: 'writer-lifecycle-unavailable' } })
-  routes['trash.list'] = () => ({
-    items: [], totalBytes: 0, corrupt: 0,
-    pending: [{ sessionId: 's1', title: 'T', mode: 'trash', reason: 'writer-lifecycle-unavailable', queuedAt: new Date().toISOString(), queuedAtMs: Date.now(), sizeBytes: 0, workspace: null }],
-  })
-  stores.deleteStore.set({
-    requestId: 1, sessionId: 's1', displayTitle: 'T', status: 'ready', phase: 'confirm', busy: false, error: null,
-    preview: { sessionId: 's1', title: 'T', workspace: null, live: true, running: false, queued: false, archived: false, pinned: false, sizeBytes: 10, blockCode: null },
-  })
-  await actions.submitDelete()
-  assert.equal(stores.deleteStore.get(), null)
-  assert.equal(stores.toastStore.get().key, 'toast.deletionPending')
-  assert.equal(stores.toastStore.get().tone, 'warning')
-  await actions.openTrash()
+  assert.equal(stores.deleteStore.get().status, 'done')
+  assert.equal(stores.deleteStore.get().noticeKey, 'delete.pendingNotice')
   await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.equal(stores.trashStore.get().pending.length, 1)
-  assert.equal(stores.trashStore.get().pending[0].title, 'T')
-  assert.equal(stores.trashStore.get().items.length, 0)
+  assert.equal(refreshCount, 1)
+  actions.closeDelete()
+  assert.equal(stores.deleteStore.get(), null)
+
+  stores.deleteStore.set({ requestId: 2, sessionId: 's1', displayTitle: 'T', status: 'ready', preview: livePreview(), busy: false, error: null })
+  routes['session.delete'] = () => ({ result: { cacheCleared: false } })
+  await actions.submitDelete()
+  assert.equal(stores.deleteStore.get().status, 'done')
+  assert.equal(stores.deleteStore.get().noticeKey, 'delete.cacheNotice')
+  actions.closeDelete()
+  assert.equal(stores.deleteStore.get(), null)
 })
 
-test('a successful edit closes the editor without showing a success toast', async () => {
-  routes['message.edit'] = () => ({ admitted: true })
-  stores.editStore.set({
-    requestId: 1, sessionId: 's1', messageId: 'm1', originalText: 'old',
-    draft: 'changed', busy: false, error: null,
-  })
+function livePreview() {
+  return { ...preview, live: true }
+}
+
+test('inline edit uses one message.edit request and closes with no success toast state', async () => {
+  actions.openEdit({ sessionId: 's1', messageId: 'm1', originalText: 'old' })
+  assert.equal(stores.editStore.get().draft, 'old')
+  actions.setEditDraft('changed')
+  assert.equal(stores.editStore.get().draft, 'changed')
   await actions.submitEdit()
   assert.equal(stores.editStore.get(), null, 'editor closes after the edit is accepted')
-  assert.equal(stores.toastStore.get(), null, 'no “Message edited and resent” toast is shown')
   const editCall = fetchCalls.find((call) => call.path.endsWith('/message.edit'))
   assert.deepEqual(editCall.body, { sessionId: 's1', messageId: 'm1', text: 'changed' })
+})
+
+test('blank edits stay local; failed edits remain open with their draft and committed flag', async () => {
+  actions.openEdit({ sessionId: 's1', messageId: 'm1', originalText: 'old' })
+  actions.setEditDraft('   ')
+  const before = fetchCalls.length
+  await actions.submitEdit()
+  assert.equal(fetchCalls.length, before)
+  assert.equal(stores.editStore.get().error.code, 'INVALID_REQUEST')
+  assert.equal(stores.editStore.get().busy, false)
+  actions.closeEdit()
+  assert.equal(stores.editStore.get(), null)
+
+  actions.openEdit({ sessionId: 's1', messageId: 'm1', originalText: 'old' })
+  actions.setEditDraft('changed')
+  routes['message.edit'] = () => Object.assign(new Error('not sent'), { code: 'EDITED_NOT_SENT', committed: true, status: 500 })
+  await actions.submitEdit()
+  const state = stores.editStore.get()
+  assert.equal(state.busy, false)
+  assert.equal(state.draft, 'changed')
+  assert.equal(state.error.code, 'EDITED_NOT_SENT')
+  assert.equal(state.error.committed, true)
+  actions.closeEdit()
+  assert.equal(stores.editStore.get(), null)
 })

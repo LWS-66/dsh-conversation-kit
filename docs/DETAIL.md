@@ -1,1 +1,1 @@
-![Conversation kit: a conversation card moving to a recoverable trash, and a sent message edited in place with later turns hidden](preview.svg)
+![Conversation kit: a sent message turns into a plain inline input, and a minimal delete confirmation](preview.svg)

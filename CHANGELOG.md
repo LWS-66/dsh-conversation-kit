@@ -4,6 +4,61 @@ All notable changes to DSH Conversation Kit are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-12-21
+
+DeepSeek-web-style UI release. Verified against DSH Desktop **0.3.0-rc.4**.
+This is a breaking change from 0.1.0: recoverable trash was removed in favour
+of direct, permanent deletion with a plain confirmation.
+
+### Changed
+
+- **Delete conversation** now always means permanent deletion. The sidebar
+  `⋯` menu opens one plain dialog: “Delete this conversation?” / “This cannot
+  be undone.” / Cancel / Delete. No metadata cards, state fields, trash note,
+  warning icons, second “delete permanently” confirmation, or success toast.
+- **Edit** now happens inline at the original message position. The pencil
+  swaps the user bubble for a plain auto-focused textarea with Cancel and Send.
+  `Enter` sends, `Shift+Enter` adds a newline, `Esc` cancels. Removed the edit
+  modal, character counter, shortcut hint, scope note, counters, blur and all
+  animation.
+- The Host exposes only `session.preview`, `session.delete` and
+  `message.edit`. `session.delete` is permanent-only by construction; there is
+  no request field or recoverable mode.
+- `session.delete` still archives/flushes a live conversation, fences its
+  writer and registrations, and atomically removes its log, workspace
+  references and projection cache. A writer-seam fallback is surfaced as a
+  plain persistent message in the same dialog; projection-cache warnings do
+  the same.
+
+### Removed
+
+- The Conversation trash panel, sidebar footer trash action, restore, purge,
+  empty, list, retention (`trashRetentionDays`) and their Host routes. The
+  v0.1 `trash.*` routes and client trash store/toasts/components are gone.
+- `src/host/config.js`; the plugin has no configurable options in v0.2.
+- Old v0.1 screenshots and illustration replaced with the new inline editor
+  and plain delete confirmation from a real DSH Desktop window.
+
+### Migration
+
+- Conversations already stored under `$DSH_HOME/trash/dsh-conversation-kit/`
+  by v0.1.0 are neither shown nor automatically removed by v0.2. Reinstall
+  v0.1.0 to recover them, or dispose of that directory deliberately.
+- Existing v0.1 deferred records are still finished on Host start; new deferred
+  records are permanent-only.
+- Version bumped to 0.2.0 (not overwriting published 0.1.0); release is on
+  GitHub. npm 0.1.0 remains the older preview.
+
+### Verification
+
+- 38 tests: rewritten React DOM UI tests, Client state-machine tests, the real
+  AgentLoop edit tests, and rewritten permanent-deletion integration tests
+  (live conversation, deferred path, blank conversation, busy refusal,
+  unrelated conversation untouched, removed trash routes).
+- Manual DSH Desktop 0.3.0-rc.4 run on 2026-12-21: inline edit and resend,
+  then `⋯ → Delete conversation → Delete`; demo conversation left the sidebar
+  and storage with no trash entry.
+
 ## [0.1.0] — 2026-12-20
 
 First public release. Verified against DeepSeek Harness Desktop

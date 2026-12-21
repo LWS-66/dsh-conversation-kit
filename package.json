@@ -1,7 +1,7 @@
 {
   "name": "dsh-conversation-kit",
-  "version": "0.1.0",
-  "description": "Recoverable session trash and in-place message editing for DeepSeek Harness.",
+  "version": "0.2.0",
+  "description": "DeepSeek-web-style conversation deletion and inline message editing for DeepSeek Harness.",
   "license": "MIT",
   "homepage": "https://github.com/LWS-66/dsh-conversation-kit#readme",
   "repository": {
@@ -42,7 +42,7 @@
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
-    "session-trash",
+    "inline-edit",
     "edit-message",
     "conversation"
   ],
@@ -64,7 +64,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/unit.test.mjs test/client-visibility.test.mjs test/client-ui.test.mjs test/client-actions.test.mjs test/edit-real-loop.test.mjs test/trash-integration.test.mjs",
+    "test": "node --test test/unit.test.mjs test/client-visibility.test.mjs test/client-ui.test.mjs test/client-actions.test.mjs test/edit-real-loop.test.mjs test/delete-integration.test.mjs",
     "check:manifest": "node scripts/check-manifest.mjs",
     "check": "npm run check:manifest && npm test"
   },

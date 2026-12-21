@@ -10,19 +10,19 @@ refused, signed session cookie). The plugin opens no port of its own, makes no
 network requests, and sends no conversation data anywhere.
 
 The plugin deliberately exposes **no agent tool and no Remote-access endpoint**.
-AI agents cannot move a conversation to Trash, restore it, or edit history
-through this plugin. The API exists for the signed-in owner using the DSH UI.
+AI agents cannot delete a conversation or edit history through this plugin. The
+API exists for the signed-in owner using the DSH UI. In v0.2 the delete
+endpoint is permanent-only; no request field can select a recoverable mode.
 
 ## Input and path checks
 
-- Session ids must match a conservative opaque-id alphabet; entry ids must be a
-  single path segment.
+- Session ids must match a conservative opaque-id alphabet.
 - Session file locations come from DSH’s `sessionPersistence.stat()`, then are
   checked for realpath containment below `$DSH_HOME/sessions`, a direct session
   directory named after the id, a regular JSONL log file and no symlink/junction
   escape.
-- Trash manifests are JSON validated for schema, ids, relative directory
-  segments, size bounds and timestamps before any restore or move.
+- Deletion staging manifests are JSON validated for schema, ids, relative
+  directory segments, size bounds and timestamps before any move.
 - Deferred-deletion records (`trash/dsh-conversation-kit/pending.json`) are
   validated session ids, modes, titles and stored workspace/state snapshots;
   they are read only from the plugin’s own trash directory and written
@@ -33,22 +33,26 @@ through this plugin. The API exists for the signed-in owner using the DSH UI.
   with the validated session id.
 - Request bodies are JSON, limited to 512 KiB, and all inputs are revalidated by
   the Host before use.
-- Trash mutations are serialized; edits are owned per Agent with one operation
-  at a time.
+- Deletion mutations are serialized; edits are owned per Agent with one
+  operation at a time.
 
 ## What deletion does and does not remove
 
-**Move to Trash** moves the DSH session directory to
-`$DSH_HOME/trash/dsh-conversation-kit/sessions/<entry>/session/`, writes a
-manifest, detaches Workspace membership, clears archive/pin references, deletes
-the projection-cache record/file and asks the Client list to drop the row.
-For a conversation opened in the current Host process, the same operation first
-closes and awaits its persistence writer(s) and detaches its in-memory Agent and
-Session registrations through the rc.4 seams listed in the README, so the old
-Agent cannot write or reopen the moved log. **Delete permanently** / **Empty
-trash** removes the trashed directory and manifest. When a writer cannot be
-closed safely, no files are moved: the session stays archived and a pending
-record is completed on the next Host start.
+**Delete conversation** is always permanent in v0.2. It uses a short-lived
+staging folder under `$DSH_HOME/trash/dsh-conversation-kit/` only as part of
+one atomic removal operation; after success that folder is removed and no
+recoverable entry is kept. The operation detaches Workspace membership, clears
+archive/pin references, deletes the projection-cache record/file and asks the
+Client list to drop the row. For a conversation opened in the current Host
+process, it first closes and awaits its persistence writer(s) and detaches its
+in-memory Agent and Session registrations through the rc.4 seams listed in the
+README, so the old Agent cannot write or reopen the removed log. When a writer
+cannot be closed safely, no files are moved: the session stays archived and a
+pending **permanent** deletion is completed on the next Host start.
+
+v0.1.0 wrote recoverable entries below the same `trash` directory. v0.2 neither
+lists nor restores or deletes those old entries; they remain on disk until the
+owner recovers them with v0.1.0 or removes them deliberately.
 
 Permanent deletion is logical removal from DSH’s own data, **not** guaranteed
 secure erasure. It does not touch:

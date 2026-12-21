@@ -11,8 +11,6 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 // react-dom decides input-event support when its module initializes, so it
 // must be imported only after the jsdom globals exist.
 const { createRoot } = await import('react-dom/client')
-// Several tests seed external stores between renders to stage a UI state.
-// Those deliberate, test-only out-of-act updates are not product warnings.
 const originalConsoleError = console.error
 console.error = (...args) => {
   if (typeof args[0] === 'string' && args[0].includes('was not wrapped in act')) return
@@ -28,7 +26,6 @@ const kit = definition.factory((name) => {
 }).__conversationKitTest
 const { components, stores, dictionaries } = kit
 
-const initialTrash = () => ({ open: false, loading: false, loaded: true, error: null, busy: null, confirm: null, notice: null, items: [], pending: [], totalBytes: 0, corrupt: 0 })
 let container
 let root
 
@@ -39,18 +36,15 @@ function t(key, vars = {}) {
 
 function makeActions() {
   const calls = []
-  // Direct onClick handlers receive a React SyntheticEvent; production
-  // actions ignore it, so the test spy drops it to keep call records small.
   const record = (name) => (...args) => {
+    // Drop React synthetic events from action-call records.
     const plain = args.filter((arg) => !(arg !== null && typeof arg === 'object' && ('nativeEvent' in arg || 'currentTarget' in arg)))
     calls.push([name, ...plain])
   }
   return {
     calls,
-    openDelete: record('openDelete'), closeDelete: record('closeDelete'), retryDeletePreview: record('retryDeletePreview'), setDeletePhase: record('setDeletePhase'), submitDelete: record('submitDelete'),
+    openDelete: record('openDelete'), closeDelete: record('closeDelete'), submitDelete: record('submitDelete'),
     openEdit: record('openEdit'), closeEdit: record('closeEdit'), setEditDraft: record('setEditDraft'), submitEdit: record('submitEdit'),
-    openTrash: record('openTrash'), closeTrash: record('closeTrash'), retryTrash: record('retryTrash'), requestPurge: record('requestPurge'),
-    requestEmptyTrash: record('requestEmptyTrash'), closeTrashConfirm: record('closeTrashConfirm'), restoreEntry: record('restoreEntry'), confirmTrashAction: record('confirmTrashAction'),
   }
 }
 
@@ -67,16 +61,28 @@ async function click(node) {
   await act(async () => { node.click() })
 }
 
+async function typeInto(textarea, value) {
+  const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set
+  await act(async () => {
+    setter.call(textarea, value)
+    textarea.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+  })
+}
+
+async function pressKey(node, key, options = {}) {
+  await act(async () => {
+    node.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }))
+  })
+}
+
 before(() => {
   container = document.getElementById('root')
   root = createRoot(container)
 })
 
 beforeEach(() => {
-  stores.trashStore.set(initialTrash())
   stores.deleteStore.set(null)
   stores.editStore.set(null)
-  stores.toastStore.set(null)
 })
 
 afterEach(async () => {
@@ -94,296 +100,190 @@ const preview = {
   materialized: true, sizeBytes: 2048, fileCount: 1, eventCount: 4, createdAt: 1, cwd: '/tmp/travel', origin: null,
 }
 
-test('delete confirmation renders conversation details and routes primary/permanent actions', async () => {
-  const actions = makeActions()
-  stores.deleteStore.set({ requestId: 1, sessionId: 'session-a', displayTitle: 'Trip planning', status: 'ready', preview, phase: 'confirm', busy: false, error: null })
-  await render(React.createElement(components.DeleteDialog, { actions, t }))
-  const title = container.querySelector('.ck-modal-title')
-  assert.equal(title.textContent, '移到回收站？')
-  const text = container.textContent
-  assert.match(text, /Trip planning/)
-  assert.match(text, /Travel/)
-  assert.match(text, /2 KiB/)
-  assert.match(text, /空闲/)
-  const move = byText('移到回收站')
-  assert.equal(move.disabled, false)
-  assert.equal(document.activeElement, move, 'recoverable primary action gets initial focus')
-  await click(move)
-  assert.deepEqual(actions.calls.at(-1), ['submitDelete'])
-  await click(byText('永久删除…'))
-  assert.deepEqual(actions.calls.at(-1), ['setDeletePhase', 'permanent'])
+function readyDialog(overrides = {}) {
+  return {
+    requestId: 1, sessionId: 'session-a', displayTitle: 'Trip planning', status: 'ready', preview,
+    busy: false, error: null, noticeKey: null, ...overrides,
+  }
+}
 
-  stores.deleteStore.set({ ...stores.deleteStore.get(), phase: 'permanent' })
-  await render(React.createElement(components.DeleteDialog, { actions, t }))
-  assert.equal(container.querySelector('.ck-modal-title').textContent, '永久删除这条会话？')
-  assert.match(container.textContent, /不可撤销/)
-  assert.match(container.textContent, /不会等同于安全擦除|不等同于安全擦除/)
-  assert.equal(document.activeElement, byText('返回'), 'irreversible confirm does not steal initial focus')
-  const confirm = byText('永久删除')
-  assert.ok(confirm)
-  await click(confirm)
-  assert.deepEqual(actions.calls.at(-1), ['submitDelete'])
+test('v0.2 dictionaries and components no longer describe or expose a trash panel or toast', () => {
+  assert.doesNotMatch(JSON.stringify(dictionaries), /回收站|Trash|trash panel/i)
+  assert.equal(components.TrashPanel, undefined)
+  assert.equal(components.TrashFooterAction, undefined)
+  assert.deepEqual(Object.keys(components).sort(), ['DeleteDialog', 'DeleteMenuItem', 'EditUserAction', 'InlineEditor', 'KitOverlay'])
 })
 
-test('delete dialog blocks running/queued sessions and localizes busy errors', async () => {
+test('delete confirmation is only a plain question, one short line and Cancel / Delete', async () => {
   const actions = makeActions()
-  stores.deleteStore.set({ requestId: 2, sessionId: 'session-a', displayTitle: '', status: 'ready', preview: { ...preview, running: true, live: true }, phase: 'confirm', busy: false, error: null })
+  stores.deleteStore.set(readyDialog())
   await render(React.createElement(components.DeleteDialog, { actions, t }))
-  assert.match(container.textContent, /仍在生成回复/)
-  assert.equal(byText('移到回收站').disabled, true)
-  assert.equal(byText('永久删除…').disabled, true)
-  await click(byText('取消'))
+  assert.equal(container.querySelector('.ck-dialog-title').textContent, '删除该对话？')
+  assert.equal(container.querySelector('.ck-dialog-desc').textContent, '删除后无法恢复。')
+  assert.deepEqual([...container.querySelectorAll('button')].map((node) => node.textContent), ['取消', '删除'])
+  assert.equal(container.querySelector('.ck-meta-grid'), null)
+  assert.equal(container.querySelector('.ck-note'), null)
+  const text = container.textContent
+  assert.match(text, /无法恢复/)
+  assert.doesNotMatch(text, /回收站|占用空间|Trip planning|Travel|2 KiB/)
+  const cancel = byText('取消')
+  assert.equal(document.activeElement, cancel, 'safe Cancel action gets initial focus')
+  await click(byText('删除'))
+  assert.deepEqual(actions.calls.at(-1), ['submitDelete'])
+  await click(cancel)
+  assert.deepEqual(actions.calls.at(-1), ['closeDelete'])
+})
+
+test('delete dialog explains busy/queued/unsafe blocks with just one Close button', async () => {
+  const actions = makeActions()
+  stores.deleteStore.set(readyDialog({ preview: { ...preview, running: true } }))
+  await render(React.createElement(components.DeleteDialog, { actions, t }))
+  assert.equal(container.querySelector('.ck-dialog-title').textContent, '无法删除对话')
+  assert.match(container.querySelector('.ck-dialog-desc').textContent, /仍在生成回复/)
+  assert.deepEqual([...container.querySelectorAll('button')].map((node) => node.textContent), ['关闭'])
+  await click(byText('关闭'))
   assert.deepEqual(actions.calls.at(-1), ['closeDelete'])
 
-  stores.deleteStore.set({ requestId: 3, sessionId: 'session-a', displayTitle: '', status: 'error', preview: null, phase: 'confirm', busy: false, error: { code: 'SESSION_BUSY', message: 'still working' } })
+  stores.deleteStore.set(readyDialog({ preview: { ...preview, queued: true } }))
   await render(React.createElement(components.DeleteDialog, { actions, t }))
-  assert.match(container.textContent, /仍在工作/)
-  await click(byText('重试'))
-  assert.deepEqual(actions.calls.at(-1), ['retryDeletePreview'])
-})
-
-test('delete dialog does not claim a session with a live Host Agent is open in another view', async () => {
-  const actions = makeActions()
-  stores.deleteStore.set({
-    requestId: 4, sessionId: 'session-a', displayTitle: 'Trip planning', status: 'ready',
-    preview: { ...preview, live: true, running: false, queued: false }, phase: 'confirm', busy: false, error: null,
-  })
+  assert.match(container.querySelector('.ck-dialog-desc').textContent, /排队/)
+  stores.deleteStore.set(readyDialog({ preview: { ...preview, blockCode: 'UNSAFE_SESSION_PATH' } }))
   await render(React.createElement(components.DeleteDialog, { actions, t }))
-  assert.doesNotMatch(container.textContent, /其他视图|另一个视图|当前查看|还在一个视图|关闭这个视图/)
-  assert.doesNotMatch(container.textContent, /another view|currently viewing|still open|close (?:that|this) view/i)
-  assert.equal(container.querySelector('.ck-note-warn'), null, 'an in-memory Agent is not a warning condition')
-  assert.match(container.textContent, /之后可以在「会话回收站」里恢复/)
-  assert.equal(byText('移到回收站').disabled, false)
-  assert.equal(byText('永久删除…').disabled, false)
+  assert.match(container.querySelector('.ck-dialog-desc').textContent, /无法安全/)
 })
 
-test('edit dialog opens straight into the prefilled editor with one concise scope note', async () => {
+test('loading keeps the overlay absent; deferred/cache notices stay in the same plain dialog', async () => {
   const actions = makeActions()
-  stores.editStore.set({ requestId: 1, sessionId: 'session-a', messageId: 'm1', originalText: 'hello original', draft: 'hello original', busy: false, error: null })
-  await render(React.createElement(components.EditDialog, { actions, t }))
-  assert.equal(container.querySelector('.ck-modal-title').textContent, '编辑并重新发送')
-  const ta = container.querySelector('textarea')
-  assert.equal(ta.value, 'hello original')
-  assert.equal(document.activeElement, ta, 'editor is focused immediately')
-  assert.equal(container.querySelectorAll('.ck-note').length, 0, 'no stacked warning blocks')
-  assert.match(container.textContent, /仅修改对话；不回滚文件、命令、附件、Goal 或计划/)
-  assert.doesNotMatch(container.textContent, /从当前会话和模型上下文|仅支持已完成轮次|文件、Git 历史/)
-  assert.match(container.textContent, /Enter 保存并重发 · Shift\+Enter 换行/)
-  await click(byText('保存并重新发送'))
-  assert.deepEqual(actions.calls.at(-1), ['submitEdit'])
+  stores.deleteStore.set({ requestId: 1, sessionId: 's', status: 'loading', preview: null, busy: false, error: null, noticeKey: null })
+  await render(React.createElement(components.KitOverlay, { actions, t }))
+  assert.equal(container.querySelector('.ck-dialog'), null)
 
-  // Enter saves; Shift+Enter must remain available for a newline.
-  const beforeShift = actions.calls.length
-  await act(async () => {
-    ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true }))
-  })
-  assert.equal(actions.calls.length, beforeShift, 'Shift+Enter does not submit')
-  const before = actions.calls.length
-  await act(async () => {
-    ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
-  })
-  assert.ok(actions.calls.length > before && actions.calls.at(-1)[0] === 'submitEdit')
+  stores.deleteStore.set({ requestId: 1, sessionId: 's', status: 'done', preview, busy: false, error: null, noticeKey: 'delete.pendingNotice' })
+  await render(React.createElement(components.KitOverlay, { actions, t }))
+  assert.match(container.querySelector('.ck-dialog-desc').textContent, /下次启动 DSH 时完成删除/)
+  assert.deepEqual([...container.querySelectorAll('button')].map((node) => node.textContent), ['关闭'])
 
-  // Ctrl+Enter (and Cmd+Enter) still invokes the save action too.
-  const beforeCtrl = actions.calls.length
-  await act(async () => {
-    ta.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))
-  })
-  assert.ok(actions.calls.length > beforeCtrl && actions.calls.at(-1)[0] === 'submitEdit')
-
-  // Editing the textarea calls setEditDraft with the new text.
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
-  await act(async () => {
-    setter.call(ta, 'hello changed')
-    ta.dispatchEvent(new window.Event('input', { bubbles: true }))
-  })
-  assert.ok(actions.calls.some((call) => call[0] === 'setEditDraft' && call[1] === 'hello changed'))
+  stores.deleteStore.set({ requestId: 1, sessionId: 's', status: 'done', preview, busy: false, error: null, noticeKey: 'delete.cacheNotice' })
+  await render(React.createElement(components.KitOverlay, { actions, t }))
+  assert.match(container.querySelector('.ck-dialog-desc').textContent, /投影缓存/)
 })
 
-test('edit dialog disables save for whitespace and shows committed failure copy', async () => {
+test('a failed permanent delete keeps the confirmation open with a plain inline error', async () => {
   const actions = makeActions()
-  stores.editStore.set({ requestId: 2, sessionId: 'session-a', messageId: 'm1', originalText: 'x', draft: '   ', busy: false, error: null })
-  await render(React.createElement(components.EditDialog, { actions, t }))
-  assert.equal(byText('保存并重新发送').disabled, true)
+  stores.deleteStore.set(readyDialog({ error: { code: 'SESSION_IN_USE', message: 'writer' } }))
+  await render(React.createElement(components.DeleteDialog, { actions, t }))
+  assert.match(container.querySelector('.ck-dialog-error').textContent, /写入连接/)
+  assert.equal(byText('删除').disabled, false, 'user can retry')
+  assert.equal(byText('取消').disabled, false)
+})
 
-  stores.editStore.set({ requestId: 3, sessionId: 'session-a', messageId: 'm1', originalText: 'x', draft: 'changed', busy: false, error: { code: 'EDITED_NOT_SENT', message: 'host reason', committed: true } })
-  await render(React.createElement(components.EditDialog, { actions, t }))
-  assert.match(container.textContent, /对话已改写，但消息未能发出/)
-  assert.match(container.textContent, /新文本仍保留在会话里/)
-  assert.equal(byText('保存并重新发送'), undefined, 'resending the old id is not offered after a committed failure')
-  assert.equal(container.querySelector('textarea').readOnly, true)
-  assert.match(container.textContent, /请在输入框里重新发送/)
-  await click(byText('关闭'))
+test('busy delete disables both buttons and labels the destructive action in progress', async () => {
+  const actions = makeActions()
+  stores.deleteStore.set(readyDialog({ busy: true }))
+  await render(React.createElement(components.DeleteDialog, { actions, t }))
+  assert.deepEqual([...container.querySelectorAll('button')].map((node) => node.textContent), ['取消', '正在删除…'])
+  assert.equal([...container.querySelectorAll('button')].every((node) => node.disabled), true)
+  await act(async () => { container.querySelector('.ck-dialog-root').dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true })) })
+  assert.equal(actions.calls.length, 0, 'backdrop click is ignored while busy')
+})
+
+test('InlineEditor is an in-place textarea with only Cancel and Send — no modal, counter or hint copy', async () => {
+  const actions = makeActions()
+  const edit = { requestId: 3, sessionId: 'session-a', messageId: 'm1', originalText: 'old text', draft: 'old text', busy: false, error: null }
+  await render(React.createElement(components.InlineEditor, { edit, actions, t }))
+  const textarea = container.querySelector('textarea.ck-inline-input')
+  assert.ok(textarea)
+  assert.equal(textarea.value, 'old text')
+  assert.equal(textarea.getAttribute('placeholder'), '输入消息')
+  assert.equal(container.querySelector('[role="dialog"]'), null)
+  assert.deepEqual([...container.querySelectorAll('button')].map((node) => node.textContent), ['取消', '发送'])
+  assert.doesNotMatch(container.textContent, /200000|Enter|Shift|仅修改|字数|回滚/)
+  assert.equal(byText('发送').disabled, false)
+  assert.equal(document.activeElement, textarea, 'opening the inline editor takes focus without another click')
+
+  await typeInto(textarea, 'new text')
+  assert.deepEqual(actions.calls.at(-1), ['setEditDraft', 'new text'])
+  await click(byText('取消'))
   assert.deepEqual(actions.calls.at(-1), ['closeEdit'])
 })
 
-test('trash panel lists entries, handles corrupt entries, confirms purge/empty, and refreshes count', async () => {
+test('InlineEditor keyboard: Enter sends, Shift+Enter does not, Escape cancels; blank is disabled', async () => {
   const actions = makeActions()
-  const items = [
-    { entryId: 'entry-a', corrupt: false, sessionId: 'session-a', title: 'Trip planning', deletedAt: '2026-12-20T06:00:00.000Z', deletedAtMs: Date.now() - 3600_000, sizeBytes: 2048, workspace: { id: 'w1', title: 'Travel' } },
-    { entryId: 'entry-broken', corrupt: true, error: 'bad manifest' },
-  ]
-  stores.trashStore.set({ ...initialTrash(), open: true, items, totalBytes: 2048, corrupt: 1 })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.equal(container.querySelector('.ck-modal-title').textContent, '会话回收站')
-  const text = container.textContent
-  assert.match(text, /Trip planning/)
-  assert.match(text, /2 KiB/)
-  assert.match(text, /损坏的回收站条目/)
-  assert.equal(container.querySelectorAll('.ck-trash-row').length, 2)
+  const edit = { requestId: 3, sessionId: 's', messageId: 'm1', originalText: 'old', draft: 'new', busy: false, error: null }
+  await render(React.createElement(components.InlineEditor, { edit, actions, t }))
+  const textarea = container.querySelector('textarea')
+  await pressKey(textarea, 'Enter')
+  assert.deepEqual(actions.calls.at(-1), ['submitEdit'])
+  const submitsAfterEnter = actions.calls.filter((call) => call[0] === 'submitEdit').length
+  await pressKey(textarea, 'Enter', { shiftKey: true })
+  assert.equal(actions.calls.filter((call) => call[0] === 'submitEdit').length, submitsAfterEnter, 'Shift+Enter adds no submit call')
+  await pressKey(textarea, 'Escape')
+  assert.deepEqual(actions.calls.at(-1), ['closeEdit'])
 
-  await click(byText('恢复'))
-  assert.deepEqual(actions.calls.at(-1), ['restoreEntry', 'entry-a'])
-  await click(byText('永久删除'))
-  assert.deepEqual(actions.calls.at(-1), ['requestPurge', 'entry-a', 'Trip planning'])
-  await click(byText('移除条目'))
-  assert.equal(actions.calls.at(-1)[0], 'requestPurge')
-  await click(byText('清空回收站'))
-  assert.deepEqual(actions.calls.at(-1), ['requestEmptyTrash'])
-
-  // A purge confirmation is a nested modal; its confirm button calls confirmTrashAction.
-  stores.trashStore.set({ ...stores.trashStore.get(), confirm: { kind: 'purge', entryId: 'entry-a', title: 'Trip planning' } })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  const titles = [...container.querySelectorAll('.ck-modal-title')].map((node) => node.textContent)
-  assert.deepEqual(titles, ['会话回收站', '永久删除？'])
-  assert.match(container.textContent, /「Trip planning」将从回收站永久移除/)
-  const confirmModal = [...container.querySelectorAll('.ck-modal')].at(-1)
-  const confirmCancel = [...confirmModal.querySelectorAll('button')].find((node) => node.textContent.trim() === '取消')
-  assert.equal(document.activeElement, confirmCancel, 'irreversible trash confirmation starts on Cancel')
-  const confirmDelete = [...confirmModal.querySelectorAll('button')].find((node) => node.textContent.trim() === '永久删除')
-  await click(confirmDelete)
-  assert.deepEqual(actions.calls.at(-1), ['confirmTrashAction'])
-
-  stores.trashStore.set({ ...stores.trashStore.get(), confirm: { kind: 'empty' } })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /将永久删除回收站中的 2 条会话/)
+  const count = actions.calls.length
+  await render(React.createElement(components.InlineEditor, { edit: { ...edit, draft: '   ' }, actions, t }))
+  assert.equal(byText('发送').disabled, true)
+  await pressKey(container.querySelector('textarea'), 'Enter')
+  assert.equal(actions.calls.length, count, 'blank draft cannot submit from the keyboard')
 })
 
-test('empty trash panel, loading state and load error are informative', async () => {
+test('InlineEditor busy, error and committed states stay plain and honest', async () => {
   const actions = makeActions()
-  stores.trashStore.set({ ...initialTrash(), open: true, items: [], totalBytes: 0 })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /回收站是空的/)
-  assert.equal(byText('清空回收站').disabled, true)
+  const edit = { requestId: 3, sessionId: 's', messageId: 'm1', originalText: 'old', draft: 'new', busy: false, error: null }
+  await render(React.createElement(components.InlineEditor, { edit, actions, t }))
+  await render(React.createElement(components.InlineEditor, { edit: { ...edit, busy: true }, actions, t }))
+  assert.deepEqual([...container.querySelectorAll('button')].map((node) => node.textContent), ['取消', '发送中…'])
+  assert.equal(container.querySelector('textarea').disabled, true)
+  assert.equal([...container.querySelectorAll('button')].every((node) => node.disabled), true)
 
-  stores.trashStore.set({ ...initialTrash(), open: true, loaded: false, loading: true })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /正在读取回收站/)
-
-  stores.trashStore.set({ ...initialTrash(), open: true, error: { code: 'NETWORK_ERROR', message: 'offline' } })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /无法连接 DSH Host/)
-  await click(byText('重试'))
-  assert.deepEqual(actions.calls.at(-1), ['retryTrash'])
+  await render(React.createElement(components.InlineEditor, { edit: { ...edit, error: { code: 'GOAL_ACTIVE', message: 'x' } }, actions, t }))
+  assert.match(container.querySelector('.ck-inline-error').textContent, /活跃 Goal/)
+  await render(React.createElement(components.InlineEditor, {
+    edit: { ...edit, error: { code: 'EDITED_NOT_SENT', message: 'x', committed: true } }, actions, t,
+  }))
+  assert.match(container.querySelector('.ck-inline-error').textContent, /新消息未能发出/)
+  assert.equal(container.querySelector('textarea').readOnly, true)
+  assert.deepEqual([...container.querySelectorAll('button')].map((node) => node.textContent), ['关闭'])
 })
 
-test('partial-outcome notices stay visible and explain what did not finish', async () => {
+test('sidebar menu item closes its menu and opens the plain delete dialog for that conversation', async () => {
   const actions = makeActions()
-  stores.trashStore.set({
-    ...initialTrash(), open: true, items: [], notice: { kind: 'restore-warnings', warnings: ['Original project no longer exists; the conversation was restored without a project.'] },
-  })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /会话已恢复，但有 1 项未能完全还原/)
-  assert.match(container.textContent, /Original project no longer exists/)
-
-  stores.trashStore.set({
-    ...initialTrash(), open: true, items: [], notice: { kind: 'empty-partial', removed: 2, failed: [{ entryId: 'entry-x', message: 'locked' }] },
-  })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /已永久删除 2 条，但有 1 条未能删除/)
-  assert.match(container.textContent, /entry-x: locked/)
-
-  stores.trashStore.set({ ...initialTrash(), open: true, items: [], notice: { kind: 'move-cache-warning' } })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /投影缓存可能仍有残留/)
+  let open = true
+  let closedWith
+  const useMenuOpenState = () => [open, (value) => { closedWith = value; open = value }]
+  await render(React.createElement(components.DeleteMenuItem, { sessionId: 's9', displayTitle: 'Title', useMenuOpenState, actions, t }))
+  const button = container.querySelector('[data-conversation-kit-action="delete-session"]')
+  assert.equal(button.getAttribute('role'), 'menuitem')
+  assert.equal(button.textContent, '删除对话')
+  assert.equal(button.querySelector('svg'), null, 'menu item is plain text, no decorative icon')
+  await click(button)
+  assert.equal(closedWith, false)
+  assert.deepEqual(actions.calls.at(-1), ['openDelete', 's9', 'Title'])
 })
 
-test('deferred deletions are listed as pending instead of pretending the trash is empty', async () => {
-  const actions = makeActions()
-  stores.trashStore.set({
-    ...initialTrash(), open: true, items: [],
-    pending: [{ sessionId: 'session-p', title: '检查两个插件的问题', mode: 'trash', reason: 'writer-lifecycle-unavailable', queuedAtMs: 1 }],
-  })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /有 1 条会话已归档，将在下次启动 DSH 时完成删除/)
-  assert.match(container.textContent, /检查两个插件的问题 — 完成移入回收站/)
-  assert.doesNotMatch(container.textContent, /回收站是空的/)
-})
-
-test('footer action shows count, adapts to the rail, and opens the trash', async () => {
-  const actions = makeActions()
-  stores.trashStore.set({ ...initialTrash(), items: [{ entryId: 'x' }, { entryId: 'y' }] })
-  await render(React.createElement(components.TrashFooterAction, { wide: true, actions, t }))
-  const wide = container.querySelector('.ck-footer-action')
-  assert.equal(wide.getAttribute('data-wide'), 'true')
-  assert.match(wide.textContent, /回收站/)
-  assert.match(wide.textContent, /2/)
-  assert.match(wide.getAttribute('aria-label'), /2 条会话/)
-  await click(wide)
-  assert.deepEqual(actions.calls.at(-1), ['openTrash'])
-
-  await render(React.createElement(components.TrashFooterAction, { wide: false, actions, t }))
-  const rail = container.querySelector('.ck-footer-action')
-  assert.equal(rail.getAttribute('data-wide'), 'false')
-  assert.equal(rail.querySelector('.ck-footer-dot') !== null, true)
-  assert.equal(rail.textContent.includes('回收站'), false)
-})
-
-test('user message action opens only for supported text messages and disables while running', async () => {
+test('pencil action opens inline editing for the current text; blocked states never call openEdit', async () => {
   const actions = makeActions()
   const snapshot = {
-    nodes: new Map([
-      ['u1', { kind: 'user', visibility: 'visible', data: { messageId: 'm1', seq: 1, content: [{ type: 'text', text: 'hello original' }] } }],
-      ['u2', { kind: 'user', visibility: 'visible', data: { messageId: 'm2', seq: 2, content: [{ type: 'image', attachment: {} }] } }],
-    ]),
+    nodes: new Map([['n', { kind: 'user', visibility: 'visible', anchorSeq: 4, data: { messageId: 'm1', seq: 4, content: [{ type: 'text', text: 'hello' }] } }]]),
+    timeline: {},
   }
-  const useChat = (selector) => selector(snapshot)
-  const useSession = (selector) => selector({ running: false })
-  await render(React.createElement(components.EditUserAction, { messageId: 'm1', sessionId: 'session-a', useChat, useSession, actions, t }))
-  const button = container.querySelector('.ck-edit-action')
-  assert.ok(button)
-  assert.equal(button.getAttribute('aria-label'), '编辑并重新发送')
+  const props = {
+    messageId: 'm1', sessionId: 's1', actions, t,
+    useChat: (selector) => selector(snapshot),
+    useSession: (selector) => selector({ running: false }),
+    useProjection: () => null,
+  }
+  await render(React.createElement(components.EditUserAction, props))
+  const button = container.querySelector('[data-conversation-kit-action="edit-message"]')
+  assert.equal(button.getAttribute('aria-label'), '编辑')
+  assert.ok(button.querySelector('svg'))
   await click(button)
-  assert.deepEqual(actions.calls.at(-1), ['openEdit', { sessionId: 'session-a', messageId: 'm1', originalText: 'hello original' }])
+  assert.deepEqual(actions.calls.at(-1), ['openEdit', { sessionId: 's1', messageId: 'm1', originalText: 'hello' }])
 
-  await render(React.createElement(components.EditUserAction, { messageId: 'm1', sessionId: 'session-a', useChat, useSession: (selector) => selector({ running: true }), actions, t }))
-  const busy = container.querySelector('.ck-edit-action')
-  assert.equal(busy.disabled, false, 'stays focusable so its explanation is reachable')
-  assert.equal(busy.getAttribute('aria-disabled'), 'true')
-  assert.ok(busy.getAttribute('aria-describedby'))
-  assert.equal(busy.getAttribute('aria-label'), '对话生成中，空闲后再编辑')
-  const opensBefore = actions.calls.filter((call) => call[0] === 'openEdit').length
-  await click(busy)
-  assert.equal(actions.calls.filter((call) => call[0] === 'openEdit').length, opensBefore, 'disabled pencil does not open the editor')
-
-  await render(React.createElement(components.EditUserAction, { messageId: 'm1', sessionId: 'session-a', useChat, useSession, useProjection: () => ({ phase: 'active' }), actions, t }))
-  const goalBlocked = container.querySelector('.ck-edit-action')
-  assert.equal(goalBlocked.getAttribute('aria-disabled'), 'true')
-  assert.equal(goalBlocked.getAttribute('aria-label'), '请先暂停或清除活跃 Goal，再编辑消息')
-
-  await render(React.createElement(components.EditUserAction, { messageId: 'm2', sessionId: 'session-a', useChat, useSession, actions, t }))
-  assert.equal(container.querySelector('.ck-edit-action'), null, 'non-text message gets no edit button')
-})
-
-test('delete menu item dismisses the menu and opens the delete dialog request', async () => {
-  const actions = makeActions()
-  let menuOpen = true
-  const useMenuOpenState = () => [menuOpen, (value) => { menuOpen = value }]
-  await render(React.createElement(components.DeleteMenuItem, { sessionId: 'session-a', displayTitle: 'Trip', useMenuOpenState, actions, t }))
-  const item = container.querySelector('.ck-menu-item')
-  assert.equal(item.getAttribute('role'), 'menuitem')
-  assert.match(item.textContent, /删除会话/)
-  await click(item)
-  assert.equal(menuOpen, false)
-  assert.deepEqual(actions.calls.at(-1), ['openDelete', 'session-a', 'Trip'])
-})
-
-test('toast host reads its store and fires its action', async () => {
-  const actions = makeActions()
-  let viewTrash = 0
-  stores.toastStore.set({ id: 1, key: 'toast.deletionPending', tone: 'warning', action: { labelKey: 'toast.viewTrash', onClick: () => { viewTrash += 1 } } })
-  await render(React.createElement(components.KitOverlay, { actions, t }))
-  assert.match(container.textContent, /已归档；DSH 下次启动时会完成删除/)
-  await click(byText('查看回收站'))
-  assert.equal(viewTrash, 1)
+  await render(React.createElement(components.EditUserAction, { ...props, useSession: (selector) => selector({ running: true }) }))
+  const busyButton = container.querySelector('[data-conversation-kit-action="edit-message"]')
+  assert.equal(busyButton.getAttribute('aria-disabled'), 'true')
+  const count = actions.calls.length
+  await click(busyButton)
+  assert.equal(actions.calls.length, count, 'blocked edit button does not open the editor')
 })
