@@ -1,8 +1,8 @@
-# DSH Conversation Kit: one Host row and one Client module in the same package.
+# DSH 会话工具箱：同一个包中包含一条 Host 配置和一个 Client 模块。
 - insert:
     - id: conversation-kit
       name: 'dsh-conversation-kit'
       config:
-        # 0 disables automatic cleanup. Positive values are days after which a
-        # trashed session is permanently removed at startup / when the trash opens.
+        # 0 表示关闭自动清理。正数表示保留天数：超期的回收站会话会在
+        # Host 启动或打开回收站时被永久删除。
         trashRetentionDays: 0

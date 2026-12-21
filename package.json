@@ -1,7 +1,7 @@
 {
   "name": "dsh-conversation-kit",
   "version": "0.1.0",
-  "description": "Recoverable session trash and in-place message editing for DeepSeek Harness.",
+  "description": "DeepSeek Harness 会话工具箱：可恢复的会话回收站，以及在同一会话中编辑并重新发送消息。",
   "license": "MIT",
   "homepage": "https://github.com/LWS-66/dsh-conversation-kit#readme",
   "repository": {
@@ -32,6 +32,7 @@
     "docs",
     "icon.svg",
     "README.md",
+    "README.en.md",
     "README.zh.md",
     "CHANGELOG.md",
     "SECURITY.md",

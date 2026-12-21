@@ -1,1 +1,1 @@
-![Conversation kit: a conversation card moving to a recoverable trash, and a sent message edited in place with later turns hidden](preview.svg)
+![会话工具箱：会话卡片移入可恢复的回收站，已发送的消息在原会话内编辑并隐藏其后的旧轮次](preview.zh.svg)

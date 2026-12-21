@@ -43,8 +43,8 @@ if (!pkg.dsh?.bundle?.patch) note('dsh.bundle.patch is required')
 if (!Array.isArray(pkg.files)) note('files array is required')
 
 const requiredFiles = [
-  'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE', 'README.md', 'README.zh.md',
-  'CHANGELOG.md', 'SECURITY.md', 'NOTICE.md', 'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/preview.svg', 'docs/preview.zh.svg',
+  'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE', 'README.md', 'README.en.md', 'README.zh.md',
+  'CHANGELOG.md', 'SECURITY.md', 'NOTICE.md', 'docs/DETAIL.md', 'docs/DETAIL.en.md', 'docs/DETAIL.zh.md', 'docs/preview.svg', 'docs/preview.zh.svg',
   'locale/en.json', 'locale/zh.json',
 ]
 for (const path of requiredFiles) {
@@ -68,7 +68,7 @@ for (const lang of ['en', 'zh']) {
     }
     if (locale?.meta?.detail) {
       const detail = locale.meta.detail
-      if (!/^docs\/DETAIL(?:\.zh)?\.md$/.test(detail)) note(`locale/${lang}.json meta.detail must point to a docs/DETAIL*.md file`)
+      if (!/^docs\/DETAIL(?:\.(?:en|zh))?\.md$/.test(detail)) note(`locale/${lang}.json meta.detail must point to a docs/DETAIL*.md file`)
       else {
         const text = (await read(detail)).trim()
         const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')

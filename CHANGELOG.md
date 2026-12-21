@@ -1,132 +1,55 @@
-# Changelog
+# 更新日志
 
-All notable changes to DSH Conversation Kit are documented here. The format
-follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
-follow [Semantic Versioning](https://semver.org/).
+本文件记录 DSH 会话工具箱的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本规范](https://semver.org/lang/zh-CN/)。
 
 ## [0.1.0] — 2026-12-20
 
-First public release. Verified against DeepSeek Harness Desktop
-**0.3.0-rc.4** only. Repository: <https://github.com/LWS-66/dsh-conversation-kit>.
-npm: <https://www.npmjs.com/package/dsh-conversation-kit>.
+首个公开发布版本。仅针对 DeepSeek Harness Desktop **0.3.0-rc.4** 完成验证。仓库：<https://github.com/LWS-66/dsh-conversation-kit>；npm：<https://www.npmjs.com/package/dsh-conversation-kit>。
 
-### Added
+### 新增
 
-- Recoverable conversation deletion:
-  - **Delete conversation** in a sidebar conversation’s `⋯` menu, with a
-    confirmation dialog showing title, project, size, state and safety notes.
-  - **Move to Trash** with a durable manifest and atomic staging-folder move.
-  - **Delete permanently** from the confirmation dialog (second confirmation)
-    and for individual trash entries.
-  - **Conversation trash** panel opened from the sidebar footer: restore,
-    delete permanently, empty trash, damaged-entry removal and refresh/retry.
-  - Restores the original project membership and relative order, plus archived
-    and pinned flags captured at deletion time.
-  - Removes Workspace membership, archive/pin references, the DSH projection
-    cache record and the Client list entry when a conversation moves to trash.
-  - Optional `trashRetentionDays` (`0` = off by default) for automatic permanent
-    cleanup at startup or when the trash is opened.
-  - Deletes conversations opened during the current Host process: after
-    archiving and flushing, the persistence writer is closed and awaited, the
-    live Agent entry and Session store entry are removed, and only then is the
-    log moved. If the rc.4 writer/lifecycle seams are unavailable, the
-    conversation stays archived and a durable `pending.json` record completes
-    deletion on the next Host start; Conversation trash lists those pending
-    sessions instead of reporting success.
-  - Serialized trash mutations, path/realpath/symlink containment checks and
-    strict manifest validation.
-- In-place **Edit and resend** for a sent, text-only user message:
-  - Pencil action in the official user-message actions row; opens a compact,
-    focused, prefilled editor. `Enter` (or `Ctrl/⌘+Enter`) saves and resends,
-    `Shift+Enter` inserts a newline, `Esc` cancels. A single short line below
-    the field says files, commands, attachments, Goals and plans are not rolled
-    back.
-  - Hides the target message and every later turn from the current Chat view
-    and the model context by appending an empty `system/message` surface
-    replacement inside the next loop step. The session id, title, project
-    position and turn numbering stay unchanged — no fork, no new session.
-  - Appends the edited text as the new user message, starts a new request
-    series and preserves the native system prompt rebuild.
-  - Durable hidden cuts derived from the append-only log, so replaced turns
-    stay hidden after reload, reconnect and paging.
-  - Safe preflight: idle agent, empty inbox, completed target turn, no active
-    Goal, ordinary opening prompt, text-only content. Rejections write no
-    session events.
-  - Per-conversation operation ownership and a bounded timeout; one edit at a
-    time.
-- Public-quality package scaffolding:
-  - English and Simplified Chinese plugin metadata, UI dictionaries and README.
-  - Original icon and single-image detail illustration.
-  - `engines.dsh` compatibility declaration and Node version floor.
-  - Automated tests against the real DSH 0.3.0-rc.4 agent loop, real JSONL
-    session persistence, the real workspace-registry surface and React DOM.
-  - GitHub Actions CI, MIT license, security notes and changelog.
-  - Real DSH Desktop screenshots (Chinese locale) for the compact edit dialog,
-    Move-to-Trash confirmation and Conversation trash panel under
-    `docs/screenshots/`.
+- 可恢复的会话删除：
+  - 侧边栏会话的 `⋯` 菜单新增**删除会话**，确认框会显示标题、项目、占用空间、状态和安全提示。
+  - **移到回收站**会写入持久化清单，并通过暂存目录进行原子搬移。
+  - 确认框和单条回收站记录均支持二次确认后**永久删除**。
+  - 侧边栏底部新增**会话回收站**面板，支持恢复、永久删除、清空、移除损坏条目以及刷新/重试。
+  - 恢复时会还原原项目成员关系、相对顺序，以及删除时记录的归档和置顶状态。
+  - 会话移入回收站时，会移除 Workspace 成员关系、归档/置顶引用、DSH 投影缓存和客户端列表项。
+  - 可选配置 `trashRetentionDays`（默认 `0`，关闭），用于在启动或打开回收站时自动永久清理超期条目。
+  - 支持删除当前 Host 进程中已经打开过的会话：先归档并 flush，再关闭并等待 persistence writer，移除内存中的 Agent 和 Session 注册，最后才搬移日志。如果 rc.4 的 writer/生命周期接缝不可用，会话会保持归档，并通过持久化的 `pending.json` 在下次 Host 启动时完成删除；回收站会明确列出待处理会话，而不是提前报告成功。
+  - 回收站变更操作串行执行，并提供路径、真实路径、符号链接 containment 检查和严格的清单校验。
+- 支持对已发送的纯文本用户消息进行原位**编辑并重新发送**：
+  - 官方用户消息动作栏新增铅笔入口，打开紧凑、自动聚焦且已预填原文的编辑器。按 `Enter`（或 `Ctrl/⌘+Enter`）保存并重发，`Shift+Enter` 换行，`Esc` 取消。输入框下方以一行短提示说明不会回滚文件、命令、附件、Goal 或计划。
+  - 在下一次 loop step 中追加空的 `system/message` surface replacement，将目标消息及其后的所有轮次从当前 Chat 视图和模型上下文中隐藏。会话 ID、标题、项目位置和轮次编号保持不变，不 fork，也不新建会话。
+  - 将修改后的文本作为新的用户消息追加，开启新的请求序列，并保留 DSH 原生的 system prompt 重建流程。
+  - 隐藏切点由 append-only 日志持久化，刷新、重连和分页后，被替换的轮次仍保持隐藏。
+  - 安全预检：Agent 必须空闲、收件箱为空、目标轮次已完成、没有 active Goal，目标必须是开启轮次的普通纯文本消息。被拒绝的请求不会写入会话事件。
+  - 每个会话同时只允许一个编辑操作，并设有超时上限。
+- 面向公开发布的完整工程配套：
+  - 英文和简体中文插件元数据、UI 词典与 README。
+  - 原创图标和单图详情插画。
+  - `engines.dsh` 兼容性声明和 Node.js 最低版本要求。
+  - 针对真实 DSH 0.3.0-rc.4 AgentLoop、真实 JSONL 会话持久化、真实 Workspace 注册表接口和 React DOM 的自动化测试。
+  - GitHub Actions CI、MIT 许可证、安全说明和更新日志。
+  - `docs/screenshots/` 下提供中文 DSH Desktop 的真实截图，包括紧凑编辑框、移到回收站确认框和会话回收站面板。
 
-### Fixed
+### 修复
 
-- Deleting a conversation that had been opened in the current Host could time
-  out with “still open in a view” and leave no trash entry. DSH 0.3.0-rc.4 keeps
-  a resumed Agent alive for the lifetime of the Host even after Client views
-  are closed or archived, so waiting for `ctx.sessions.get(id)` /
-  `ctx.agents.get(id)` to disappear could never succeed. The deletion flow now
-  does not use Agent disposal as a precondition; it closes the writer safely
-  and fences the live registrations, with an archive+pending fallback.
-- Removed the misleading “still open in another view” reminder from the delete
-  confirmation. A live Host Agent means the conversation was opened in this
-  Host at some point; it does not prove that another view is open. Idle
-  conversations can be deleted directly; only running or queued work disables
-  the destructive actions and shows its own warning. The confirmation text and
-  action buttons are sufficient.
-- Simplified the edit dialog: removed the subtitle, multi-sentence explanation
-  and stacked warning/limits boxes, switched to Enter-to-save with
-  Shift+Enter newline, and kept one concise non-rollback note below the
-  focused editor.
-- Removed the redundant “Message edited and resent” success toast after an
-  edit; the updated message and the regenerated reply are visible in place.
-- Removed success toasts after moving a conversation to Trash, permanent
-  deletion, purging a trash entry and emptying the trash. The sidebar and the
-  trash list show the result directly; warning/partial/deferred-outcome toasts
-  remain because they explain something that is not a clean success.
+- 删除当前 Host 中已经打开过的会话时，可能因“仍在视图中打开”而超时，且不会生成回收站条目。DSH 0.3.0-rc.4 即使客户端视图已关闭或归档，也会让已恢复的 Agent 在 Host 生命周期内保持存活，因此等待 `ctx.sessions.get(id)` / `ctx.agents.get(id)` 消失永远无法成功。新的删除流程不再以 Agent 销毁为前提，而是安全关闭 writer 并隔离内存注册，同时提供“归档 + pending”降级路径。
+- 移除删除确认框中误导性的“仍在另一个视图中打开”提示。Host 中存在 Agent 只能说明会话在当前 Host 中打开过，不能证明另一个视图仍然开启。空闲会话可直接删除；只有运行中或排队中的工作会禁用危险操作并显示相应警告。确认文案和操作按钮本身已经足够。
+- 简化编辑弹窗：移除副标题、多句说明和堆叠的警告/限制框，改为 `Enter` 保存、`Shift+Enter` 换行，只在自动聚焦的编辑器下方保留一行简短的不回滚提示。
+- 移除编辑成功后冗余的“消息已编辑并重新发送”Toast；更新后的消息和重新生成的回复会直接显示在原会话中。
+- 移除移到回收站、永久删除、删除单条回收站记录和清空回收站后的成功 Toast。侧边栏和回收站列表会直接展示结果；警告、部分失败和延迟完成提示仍然保留，因为它们需要解释非完全成功的状态。
 
-### Known limitations
+### 已知限制
 
-- Only DSH Desktop **0.3.0-rc.4** has been tested. The plugin uses rc.4
-  internals (private Chat view builder wrapper for hiding replaced turns, a
-  deprecated pre-request hook, the projection-cache table field). Newer DSH
-  releases may need updates.
-- **Edit** supports only ordinary text-only user messages that opened a
-  completed turn. Images, files, steering messages, active Goal conversations
-  and in-flight turns are refused. Attachments are not re-sent.
-- **Edit** never rolls back workspace files, Git history, terminal commands,
-  attachments, goals, plans, todos or other side effects. It changes
-  conversation history only.
-- Raw-log aggregates (global usage/statistics, exports and audit views) may
-  still include hidden turns because DSH projects them from the append-only
-  log; the current view, Turn navigation and model context do not.
-- If an edited turn is committed and the model request then fails before the
-  new message is admitted, the old context stays hidden and the new text is
-  appended after the turn ends; the failure is reported honestly rather than
-  silently restoring an unrecoverable surface.
-- **Permanent deletion** is a logical removal of DSH-owned session files and
-  references. It is not forensic secure erasure and does not touch workspace
-  files, Git, shared attachments or backups made outside DSH.
-- Automatic retention cleanup is opt-in and irreversible once enabled.
-- A conversation with running/queued work cannot be moved to Trash; it returns
-  `SESSION_BUSY` without touching files. A conversation that is still retained
-  by a view is first closed/archived through DSH’s official archive/navigation
-  path; after that the Host closes the writer and fences the Agent/Session
-  registrations. That real-window Client→Host click path is not
-  desktop-click verified.
-- Live-conversation deletion relies on private rc.4 persistence/Agent/Session
-  seams (feature-detected): `sessionPersistence.tracker` writer bookkeeping,
-  `agents.store`/`detachEntered`, and `sessions.store`/`entry.detach`. If they
-  are unavailable or writer close fails, deletion is deferred to the next Host
-  start via `pending.json` (archived first). Pending items have no separate
-  cancel button.
-- The old Agent shell may stay owned by the DSH AgentLoop until Host shutdown
-  (DSH exposes no public synchronous destroy path). It is evicted from the
-  registry and Session store and its writer is closed, so it cannot write or be
-  reopened; it is gone after restart.
+- 仅测试了 DSH Desktop **0.3.0-rc.4**。插件使用了 rc.4 内部接缝，包括用于隐藏已替换轮次的私有 Chat view builder 包装、已弃用的请求前钩子，以及投影缓存的 `table` 字段。新版 DSH 可能需要适配。
+- **编辑**仅支持开启某个已完成轮次的普通纯文本用户消息。图片、文件、steering 消息、active Goal 会话和进行中的轮次会被拒绝，附件不会重新发送。
+- **编辑**不会回滚工作区文件、Git 历史、终端命令、附件、Goal、计划、todo 或其他副作用，只修改会话历史。
+- 原始日志聚合内容（全局用量/统计、导出和审计视图）仍可能包含已隐藏轮次，因为 DSH 会根据 append-only 日志生成这些投影；当前视图、Turn 导航和模型上下文则不包含它们。
+- 如果编辑替换已经提交，而模型请求在接纳新消息前失败，旧上下文会保持隐藏，新文本会在轮次结束后追加；插件会如实报告失败，而不是静默恢复已经无法还原的 surface。
+- **永久删除**只是逻辑上移除 DSH 管理的会话文件和引用，不是磁盘取证级安全擦除，也不会修改工作区文件、Git、共享附件或 DSH 之外创建的备份。
+- 自动保留期清理需要主动开启，一旦执行便不可撤销。
+- 有运行中或排队工作的会话不能移入回收站，会返回 `SESSION_BUSY`，且不会修改文件。仍被视图持有的会话会先通过 DSH 官方 archive/navigation 路径关闭/归档，随后 Host 关闭 writer 并隔离 Agent/Session 注册。这条真实窗口中的 Client→Host 点击链路尚未完成自动化桌面点击验证。
+- 打开会话的删除依赖 rc.4 的私有 persistence/Agent/Session 接缝（均已做能力探测）：`sessionPersistence.tracker` 的 writer 记录、`agents.store`/`detachEntered`，以及 `sessions.store`/`entry.detach`。如果这些接缝不可用或 writer 关闭失败，会话会先归档，并通过 `pending.json` 延迟到下次 Host 启动时删除。待处理条目没有单独的取消按钮。
+- 旧 Agent 壳可能仍由 DSH AgentLoop 持有到 Host 退出，因为 DSH 没有公开的同步销毁入口。它已从注册表和 Session store 中移除，writer 也已关闭，因此不能继续写入或重新打开；重启后会彻底消失。
