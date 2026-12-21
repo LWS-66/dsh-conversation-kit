@@ -2,6 +2,6 @@
   "meta": {
     "title": "Conversation kit",
     "description": "A DeepSeek-web-style conversation toolkit. Click the pencil beside a message you sent and its bubble becomes a plain inline input in place; send the edit to regenerate in the same conversation with the same id, title and position (conversation only — files, commands, attachments, Goals and plans are not rolled back). Sidebar ⋯ → Delete conversation → one simple confirmation permanently deletes it, with no Trash and no recovery. v0.2 removes the old trash panel, edit modal, metadata cards, notices and animation. Verified on DSH Desktop 0.3.0-rc.4; newer versions may change private seams it relies on.",
-    "detail": "docs/DETAIL.md"
+    "detail": "docs/DETAIL.en.md"
   }
 }

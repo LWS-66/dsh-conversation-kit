@@ -1,1 +1,1 @@
-![Conversation kit: a sent message turns into a plain inline input, and a minimal delete confirmation](preview.svg)
+![会话工具箱：已发送的消息变成原位普通输入框，以及一个极简的永久删除确认框](preview.zh.svg)

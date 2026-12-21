@@ -1,116 +1,116 @@
-# DSH Conversation Kit (`dsh-conversation-kit`)
+# DSH 会话工具箱（dsh-conversation-kit）
 
 [![CI](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/LWS-66/dsh-conversation-kit/actions/workflows/ci.yml)
 
-Two ordinary DeepSeek-web conveniences for DeepSeek Harness (DSH): **edit a message you sent** and **delete a conversation you no longer want**.
+给 DeepSeek Harness（DSH）补上 DeepSeek 网页版里很普通的两件事：**修改自己发过的消息**，以及**删除不要的对话**。
 
-[中文](README.zh.md) · [Changelog](CHANGELOG.md) · [Security notes](SECURITY.md) · [Notices](NOTICE.md)
+[English](README.en.md) · [更新日志](CHANGELOG.md) · [安全说明](SECURITY.md) · [第三方致谢](NOTICE.md)
 
-> **Status: v0.2.0 — released on GitHub, 2026-12-21.** Verified against DSH Desktop **0.3.0-rc.4** on Windows 11.
-> The npm `dsh-conversation-kit@0.1.0` package is the older trash-panel UI, not this release.
+> **状态：v0.2.0（2026-12-21，GitHub 发布）** · 已验证 DSH Desktop **0.3.0-rc.4**（Windows 11）。
+> npm 上的 `dsh-conversation-kit@0.1.0` 是带回收站的旧界面，不是这一版。
 
-![UI sketch: the message bubble becomes a plain inline input, and a minimal delete confirmation](docs/preview.svg)
+![界面示意：原消息位置变成普通输入框，以及一个极简的删除确认框](docs/preview.zh.svg)
 
-## v0.2 — DeepSeek-web-style, nothing extra
+## v0.2：去掉花哨界面，只留普通操作
 
-| Action | How | Result |
+| 操作 | 怎么做 | 发生什么 |
 | --- | --- | --- |
-| **Edit a message** | Click the **pencil** below your message → the bubble becomes a plain input in place → press `Enter` or **Send** | The edited text is sent as a new user message in the **same conversation**. The old message and every later turn are hidden from the current view and model context. The conversation id, title and sidebar position stay unchanged — **not a fork**. |
-| **Delete a conversation** | Sidebar conversation `⋯` → **Delete conversation** → plain confirmation → **Delete** | **Permanent, immediate deletion.** The conversation log, DSH projection cache and workspace reference are removed. **No Trash. No recovery.** |
+| **修改对话** | 点自己消息下方的**铅笔** → 原消息的位置直接变成输入框 → 改完按 `Enter` 或点**发送** | 改后的文字在**同一对话**里作为用户消息重新发送；原消息及其后的旧轮次从当前视图和模型上下文中隐藏。对话 ID、标题、侧边栏位置都不变，**不是 fork**。 |
+| **删除对话** | 侧边栏对话的 `⋯` → **删除对话** → 普通确认框「删除该对话？」→ **删除** | **直接永久删除**。对话日志、DSH 投影缓存和工作区引用都会被移除，**没有回收站，不能恢复**。 |
 
-The interface uses only DSH’s native fonts, theme tokens, text, inputs and buttons:
+界面只有 DSH 原生的字体、颜色、文字、输入框和按钮：
 
-- Editing is an **inline input**: focused automatically, grows with its text; `Shift+Enter` adds a newline and `Esc` cancels. There is no edit modal, character counter, shortcut hint, scope warning, backdrop blur or animation.
-- Deleting shows only **“Delete this conversation?” / “This cannot be undone.” / “Cancel” / “Delete”**. No metadata card, disk usage, project name, warning icon, second “delete permanently” step or success toast.
-- No trash button in the sidebar footer. Errors or a deferred deletion appear as plain text in the same small dialog.
+- 编辑是**原位输入框**：自动聚焦，随文字增高；`Shift+Enter` 换行，`Esc` 取消。没有编辑弹窗、字数统计、快捷键提示、限制说明、背景模糊或动画。
+- 删除只有一句话：**「删除该对话？」「删除后无法恢复。」「取消」「删除」**。没有会话信息卡、占用空间、项目名、警告图标、二次“永久删除”流程或成功提示。
+- 侧边栏底部不再有回收站按钮；状态变化只在出错或删除被推迟时，用普通文字留在同一个框里说明。
 
-### What editing does — and does not do
+### 修改对话的边界
 
-- Only **text-only user messages from completed turns** are editable. Messages containing images or attachments do not get a working edit action.
-- The conversation must be idle and have no active Goal. A blocked edit explains why and never silently falls back to something else.
-- **Conversation only**: files, commands, Git state, attachments, Goals and plans are not rolled back.
-- Editing follows DSH’s append-only log. Old content remains in the raw audit trail and is hidden from the active view and model context. This is not a redaction tool.
+- 只能修改**已经完成轮次里的纯文本用户消息**；包含图片或附件的消息不显示可用的编辑入口。
+- 只在对话空闲且没有活跃 Goal 时可编辑；生成中或排队中的对话会说明原因，不会偷偷降级。
+- **只改对话，不回滚任何东西**：文件、命令、Git 状态、附件、Goal 或计划保持不变。
+- 编辑沿用 DSH 的追加式日志：旧内容仍留在原始日志的审计轨迹里，只是从当前可见对话和模型上下文中隐藏。它不是敏感信息擦除工具。
 
-### What deletion does — and does not do
+### 删除对话的边界
 
-- A running or queued conversation, or a session whose stored path fails validation, shows **“Cannot delete this conversation”** with the reason and does nothing.
-- For a conversation open in the current Host, deletion archives it first, flushes it, closes and awaits its persistence writer, removes the live Agent/Session registrations, then permanently removes the log and references. Other conversations, workspace files, Git history, attachments, Goals and plans are untouched.
-- If the rc.4 writer-close seam is unavailable, the dialog plainly says the conversation left the list and deletion finishes on the next DSH start. A projection-cache warning is also shown in the same dialog instead of being swallowed.
-- Permanent deletion is logical deletion from DSH data, **not secure erasure**. OS backups, snapshots, shared attachments and exported copies are outside its scope.
+- 生成中、仍有排队消息，或存储位置无法通过安全校验时，确认框会显示「无法删除对话」和原因，不执行删除。
+- 删除当前已打开的对话时，插件先临时归档、刷盘、关闭并等待持久化写入器，再把 Agent / Session 从内存注册表摘除，最后永久移除日志和引用。其他对话、工作区文件、Git 历史、附件、Goal 与计划不受影响。
+- 如果当前 DSH 版本的写入器关闭接缝不可用，对话框会明确显示「已移出列表，并会在下次启动 DSH 时完成删除」，而不是假装已经删完。若投影缓存有残留，也会在同一对话框说明。
+- 永久删除是 DSH 数据中的逻辑删除，**不是安全擦除**；OS 备份、快照、共享附件或导出副本不在处理范围内。
 
-## Real DSH Desktop screenshots
+## 实际运行截图
 
-Captured from the installed v0.2.0 in a real DSH Desktop 0.3.0-rc.4 window on 2026-12-21 (Chinese UI, dark theme). Only a temporary demo conversation is shown; images are cropped to the plugin surface.
+以下为 v0.2.0 安装后在真实 DSH Desktop 0.3.0-rc.4 中验证时的截图（2026-12-21，中文、深色主题）；只使用临时演示对话并裁切到插件界面。
 
-**Inline edit — the original message position becomes a plain input**
+**原位编辑 — 原消息位置直接变成输入框**
 
-![Inline message editor](docs/screenshots/inline-edit.png)
+![原位编辑输入框](docs/screenshots/inline-edit.png)
 
-**Permanent delete — a title, one short line, two buttons**
+**直接永久删除 — 只有标题、一句说明和两个按钮**
 
-![Delete confirmation](docs/screenshots/delete-confirm.png)
+![永久删除确认框](docs/screenshots/delete-confirm.png)
 
-## Upgrading from v0.1.0 — breaking changes
+## 从 v0.1.0 升级：破坏性变化
 
-v0.2 chooses **direct permanent deletion like the DeepSeek web app**. It removes the v0.1 Trash panel, restore/empty/retention features and their Host routes. `session.trash`, `trash.list`, `trash.restore`, `trash.purge` and `trash.empty` are no longer registered, and `trashRetentionDays` no longer exists.
+v0.2 选择的是「像 DS 网页版一样直接删除」，所以 **v0.1 的回收站、恢复、清空和保留期限功能全部从界面和 Host API 中移除**。`session.trash`、`trash.list`、`trash.restore`、`trash.purge`、`trash.empty` 路由不再注册，也没有 `trashRetentionDays` 配置。
 
-- Conversations already in `$DSH_HOME/trash/dsh-conversation-kit/` from v0.1 are **not shown and not automatically deleted** by v0.2. To recover one, reinstall v0.1.0 (npm `0.1.0` or Git tag `v0.1.0`). If you are sure they are unwanted, dispose of that directory yourself at your own risk.
-- Existing v0.1 `pending.json` records still finish on Host start; new records can only queue **permanent** deletion.
-- If you need recoverable deletion, stay on v0.1.0.
+- 旧版曾移到 `$DSH_HOME/trash/dsh-conversation-kit/` 的对话，v0.2 **不会展示，也不会自动删除**。要找回，请重新安装 v0.1.0（npm `0.1.0` 或 Git 标签 `v0.1.0`）；确认不要了再自行处理该目录（风险自负）。
+- 已存在于 v0.1 `pending.json` 中的延迟删除记录仍会在 Host 启动时继续完成；新版本只会排队**永久删除**。
+- 从 v0.1 升级到 v0.2 时请先读完本节；如果你需要可恢复的删除，请留在 v0.1.0。
 
-## Compatibility
+## 兼容性
 
-| Item | Value |
+| 项目 | 值 |
 | --- | --- |
-| Verified DSH | Desktop **0.3.0-rc.4** (`engines.dsh`: `>=0.3.0-rc.4 <0.4.0-0`) |
-| Node.js | `>=22.12.0` (verified locally on Node 26; CI on Node 22 / 24) |
-| Platform | Windows 11; path checks are portable but POSIX/macOS is not verified on real hardware |
-| Runtime dependencies | None. Host uses Node built-ins only; Client only `require('react')` from DSH’s browser module table |
+| 实际验证的 DSH | Desktop **0.3.0-rc.4**（`engines.dsh`: `>=0.3.0-rc.4 <0.4.0-0`） |
+| Node.js | `>=22.12.0`（本地用 Node 26 验证；CI 用 Node 22 / 24） |
+| 平台 | Windows 11；路径检查是跨平台写法，但 POSIX / macOS 未实机验证 |
+| 运行时依赖 | 无。Host 只用 Node 内置模块；Client 只从 DSH 浏览器模块表 `require('react')` |
 
-**`engines.dsh` is not a guarantee for other versions.** The plugin uses several non-permanent DSH rc.4 seams:
+**不要把 `engines.dsh` 当成其他版本的保证。** 插件依赖若干 rc.4 的非长期稳定接缝：
 
-- Editing: `agent/pre-step`, deprecated `agent/request`, a `uiConversation.views` Chat-builder wrapper, and a wrapper around the `conversation.chat.node` `user` renderer entry (the official component is swapped for the inline editor only while editing).
-- Deletion: `sessionPersistence.tracker` (`writers` / `openHandles` / `closeCompletion`), `agents.store` / `detachEntered`, `sessions.store` / `entry.detach`, and the projection cache’s internal table.
-- These seams are capability-probed or have fallbacks. After a DSH upgrade, run the tests and re-check the UI in a temporary profile first.
+- 编辑：`agent/pre-step`、已标记 deprecated 的 `agent/request`、`uiConversation.views` 的 Chat builder 包装，以及 `conversation.chat.node` 的 `user` 渲染入口包装（把官方组件在编辑期间换成原位输入框）。
+- 删除：`sessionPersistence.tracker`（`writers` / `openHandles` / `closeCompletion`）、`agents.store` / `detachEntered`、`sessions.store` / `entry.detach`，以及投影缓存的内部表。
+- 这些接缝都有能力探测或回退；升级 DSH 后请先跑测试，并用临时 profile 复验界面。
 
-## Install / update
+## 安装 / 更新
 
-Repository and releases: [github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit).
+仓库与发布：[github.com/LWS-66/dsh-conversation-kit](https://github.com/LWS-66/dsh-conversation-kit)。
 
 ```sh
 git clone https://github.com/LWS-66/dsh-conversation-kit.git
 ```
 
-1. Open DSH’s **Plugins** page and add the cloned `dsh-conversation-kit` directory as a local plugin. Plugin Manager’s `install_bundle` also accepts the absolute directory path as `target`.
-2. Confirm both Host and Client are loaded. When updating an existing install, reload the plugin or restart DSH after updating the source so the new Host routes and Client UI load together.
-3. Removing the plugin does not delete your conversations. v0.2 leaves no trash data; see the v0.1 note above for old trash folders.
+1. 打开 DSH 的 **插件（Plugins）** 页面，添加本地插件/目录，选择克隆下来的 `dsh-conversation-kit` 根目录。也可以用 Plugin Manager 的 `install_bundle`，`target` 传该目录的绝对路径。
+2. 确认 Host 与 Client 都已加载。已安装旧版本的，更新源码后在插件管理里重新加载/重启 DSH，让 Host 路由与 Client 界面一起换新。
+3. 卸载插件不会删除你自己的会话数据。v0.2 没有需要清理的回收站；v0.1 留下的旧回收站目录见上面的升级说明。
 
-## Verification
+## 验证
 
-Completed for v0.2.0 on 2026-12-21:
+v0.2.0 在 2026-12-21 完成：
 
-- **38 automated tests**: UI (jsdom + React DOM), Client state machine, real AgentLoop edit/resend/rejection paths, and real JSONL persistence permanent-deletion/rollback/deferred paths. `npm test` is green.
-- **Manual check in a real DSH Desktop 0.3.0-rc.4 window**: new temporary conversation → reply received → pencil opens an inline input in place → edit and send → old turn hidden, same conversation continues → `⋯ → Delete conversation` → minimal confirmation → conversation gone from sidebar and storage with an empty trash directory.
-- Not verified: other DSH versions, POSIX/macOS, mobile, click-level sidechat editing, attachment editing. The rc.4 caveats around a surviving idle Agent shell and cache cleanup remain as in v0.1.
+- **38 项自动测试**：界面（jsdom + React DOM）、Client 状态机、真实 AgentLoop 的编辑/重发/拒绝路径、真实 JSONL 持久化的永久删除/回滚/延迟删除。`npm test` 全绿。
+- **真实 DSH Desktop 0.3.0-rc.4 窗口手工验证**：新建临时对话 → 收到回复 → 点铅笔出现原位输入框 → 修改并发送 → 旧轮次隐藏、同一对话继续 → `⋯ → 删除对话` → 极简确认框 → 删除后对话从侧边栏和存储中消失，且回收站目录为空。
+- 未验证：DSH 其他版本、POSIX/macOS、移动端、sidechat 点击级编辑、附件消息编辑。删除后缓存/旧 Agent 壳等 rc.4 限制仍与 v0.1 相同。
 
-## Development and tests
+## 开发与测试
 
 ```sh
 npm ci
-npm run check     # manifest check + all tests
+npm run check     # manifest 检查 + 全部测试
 npm pack --dry-run --ignore-scripts
 ```
 
-Tests run with temporary `DSH_HOME` directories and never touch real conversations. Files: `test/unit.test.mjs`, `test/client-visibility.test.mjs`, `test/client-ui.test.mjs`, `test/client-actions.test.mjs`, `test/edit-real-loop.test.mjs`, `test/delete-integration.test.mjs`.
+测试都在临时 `DSH_HOME` 中运行，不会碰真实对话。测试文件：`test/unit.test.mjs`、`test/client-visibility.test.mjs`、`test/client-ui.test.mjs`、`test/client-actions.test.mjs`、`test/edit-real-loop.test.mjs`、`test/delete-integration.test.mjs`。
 
-Main files:
+主要文件：
 
-- `client.js` — native-looking UI, inline editor, plain confirmation dialog, edit-visibility wrapper.
-- `index.js` — only `session.preview`, `session.delete`, `message.edit` authenticated same-origin Host routes.
-- `src/host/edit.js` — append-only hide + resend in the same conversation.
-- `src/host/trash.js` — low-level atomic permanent deletion / writer fencing / deferred completion (the legacy v0.1 helper functions remain internal; the v0.2 Host only calls the permanent path).
-- `src/host/session-fence.js`, `paths.js`, `errors.js` — rc.4 lifecycle seams, path validation and errors.
+- `client.js` — 原生风格界面、原位输入框、纯文字确认框、编辑可见性包装。
+- `index.js` — 仅注册 `session.preview`、`session.delete`、`message.edit` 三条鉴权同源 Host 路由。
+- `src/host/edit.js` — 追加式隐藏 + 同会话重发。
+- `src/host/trash.js` — 永久删除的底层原子移动/写入器围栏/延迟完成实现（保留 v0.1 的内部函数，v0.2 Host 只调用永久路径）。
+- `src/host/session-fence.js`、`paths.js`、`errors.js` — rc.4 生命周期接缝、路径校验与错误。
 
-## License and acknowledgements
+## 许可与致谢
 
-MIT. See [NOTICE.md](NOTICE.md) for community prior art. This project is not affiliated with DeepSeek; DeepSeek and DeepSeek Harness are names of their respective owners.
+MIT。社区项目的参考与致谢见 [NOTICE.md](NOTICE.md)。本项目与 DeepSeek 官方没有关联；DeepSeek、DeepSeek Harness 是其各自权利人的名称。

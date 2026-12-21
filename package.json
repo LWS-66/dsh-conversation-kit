@@ -1,7 +1,7 @@
 {
   "name": "dsh-conversation-kit",
   "version": "0.2.0",
-  "description": "DeepSeek-web-style conversation deletion and inline message editing for DeepSeek Harness.",
+  "description": "DeepSeek 网页版风格的 DSH 会话工具箱：原位编辑消息并重新发送，以及直接永久删除会话。",
   "license": "MIT",
   "homepage": "https://github.com/LWS-66/dsh-conversation-kit#readme",
   "repository": {
@@ -32,6 +32,7 @@
     "docs",
     "icon.svg",
     "README.md",
+    "README.en.md",
     "README.zh.md",
     "CHANGELOG.md",
     "SECURITY.md",

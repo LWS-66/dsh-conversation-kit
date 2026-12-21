@@ -1,4 +1,4 @@
-# DSH Conversation Kit: one Host row and one Client module in the same package.
+# DSH 会话工具箱：同一个包中包含一条 Host 配置（无配置项）和一个 Client 模块。
 - insert:
     - id: conversation-kit
       name: 'dsh-conversation-kit'
