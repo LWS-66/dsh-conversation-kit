@@ -25,7 +25,13 @@ class ScriptedAdapter extends LlmAdapter {
 
 /** A small faithful Workspace entity/registry stand-in for the public registry surface Host uses. */
 class FakeWorkspace {
-  constructor(id, title, path, ids) { this.id = id; this.title = title; this.path = path; this._ids = [...ids] }
+  constructor(id, title, directory, ids) {
+    this.id = id
+    this.title = title
+    this.defaultEnvironmentId = `env-${id}`
+    this.directory = directory
+    this._ids = [...ids]
+  }
   get sessionIds() { return [...this._ids] }
   async detachSession(id) { this._ids = this._ids.filter((x) => x !== id) }
   async attachSession(id) { if (!this._ids.includes(id)) this._ids.unshift(id) }
@@ -38,7 +44,18 @@ class FakeWorkspace {
   }
 }
 class FakeRegistry {
-  constructor(workspaces) { this.workspaces = workspaces; this.archived = []; this.pinned = [] }
+  constructor(workspaces) {
+    this.workspaces = workspaces
+    this.archived = []
+    this.pinned = []
+    this.environments = {
+      mainDirectory: (id) => {
+        const workspace = this.workspaces.find((candidate) => candidate.defaultEnvironmentId === id)
+        if (workspace === undefined) throw new Error('unknown environment')
+        return workspace.directory
+      },
+    }
+  }
   list() { return this.workspaces }
   get archivedSessionIds() { return [...this.archived] }
   get pinnedSessionIds() { return [...this.pinned] }
@@ -128,8 +145,12 @@ test('only permanent deletion is exposed: no recoverable trash route exists', as
     assert.equal(preview.status, 200)
     assert.equal(preview.body.preview.title, 'Trip planning')
     assert.equal(preview.body.preview.workspace.id, 'ws-1')
+    assert.equal(preview.body.preview.workspace.path, f.temp, 'workspace path comes from its default environment')
     assert.equal(preview.body.preview.live, true)
     assert.equal(preview.body.preview.running, false)
+    f.ws.path = 'C:/legacy-workspace'
+    const legacyPreview = await f.post('session.preview', { sessionId: 'session-trash-a' })
+    assert.equal(legacyPreview.body.preview.workspace.path, 'C:/legacy-workspace', 'DSH 0.3 workspace.path remains supported')
   } finally {
     await f.cleanup()
   }
@@ -148,7 +169,7 @@ test('session.delete permanently removes a live conversation, references, cache 
 
     const deleted = await f.post('session.delete', { sessionId: a, prior: { archivedBefore: false, pinnedBefore: true } })
     assert.equal(deleted.status, 200, JSON.stringify(deleted.body))
-    assert.equal(deleted.body.result.pending, undefined, 'rc.4 writer lifecycle deletes immediately')
+    assert.equal(deleted.body.result.pending, undefined, 'the writer lifecycle seam deletes immediately')
     assert.equal(deleted.body.result.permanent, true)
     assert.equal(deleted.body.result.title, 'Trip planning')
     assert.equal(deleted.body.result.cacheCleared, true)

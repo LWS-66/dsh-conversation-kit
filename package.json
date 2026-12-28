@@ -1,6 +1,6 @@
 {
   "name": "dsh-conversation-kit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DeepSeek 网页版风格的 DSH 会话工具箱：原位编辑消息并重新发送，以及直接永久删除会话。",
   "license": "MIT",
   "homepage": "https://github.com/LWS-66/dsh-conversation-kit#readme",
@@ -14,7 +14,7 @@
   "type": "module",
   "engines": {
     "node": ">=22.12.0",
-    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+    "dsh": "^0.3.0-rc.4 || ^0.4.0-rc.1"
   },
   "exports": {
     ".": "./index.js",
@@ -70,23 +70,23 @@
     "check": "npm run check:manifest && npm test"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.2.1",
-    "@deepseek-ai/dsh-agent": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-agent-loop": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-agent-loop-testkit": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-fs-local": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-session": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-session-data": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-session-format-v3-to-v4": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-session-persistence": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-session-persistence-jsonl": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-session-projection": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-session-store": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-system-prompt": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-working-directory": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-working-directory-context": "^0.3.0-rc.4",
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-agent": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-agent-loop": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-agent-loop-testkit": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-fs-local": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-data": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-format-v3-to-v4": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-persistence": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-persistence-jsonl": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-projection": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-store": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-working-directory": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-working-directory-context": "^0.4.0-rc.1",
     "jsdom": "^30.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

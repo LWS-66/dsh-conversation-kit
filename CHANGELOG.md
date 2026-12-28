@@ -2,6 +2,26 @@
 
 本文件记录 DSH 会话工具箱的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本规范](https://semver.org/lang/zh-CN/)。
 
+## [0.2.2] — 2026-12-28
+
+适配 DSH **0.4.0-rc.1**，同时保留 DSH **0.3.0-rc.4** 支持；界面不变。
+
+### 变更
+
+- `engines.dsh` 扩为 `^0.3.0-rc.4 || ^0.4.0-rc.1`，开发依赖更新到 DSH 0.4.0-rc.1。
+- DSH 0.4 用工作区默认环境取代 `Workspace.path`：删除快照现在先读旧版的 `workspace.path`，没有时再读取
+  `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`。
+- 内联编辑框宽度不再读取 DSH 0.4 会在 Chat 正文内重置的 `--dsh-chat-content-width`，改为相对消息列的 `78%`。
+- 新增两项回归断言：新式工作区环境目录的路径解析，以及正文宽度变量不再出现在插件样式中。测试总数 39 项。
+
+### 验证
+
+- `npm run check`：39 项全部通过，开发依赖为 DSH 0.4.0-rc.1；0.3.0-rc.4 的 `workspace.path` 路径仍有测试覆盖。
+- 在真实 DSH **0.4.0-rc.1 Web 界面**（Windows 11 / Edge；`dsh web` 临时 profile + 本地假模型）手工验证：
+  新建临时对话 → 点铅笔 → 原位修改并发送 → 旧轮次隐藏、同一对话继续 → `⋯ → 删除对话 → 删除` →
+  会话从侧边栏和存储中消失。
+- DSH Desktop 0.3.0-rc.4 的原有窗口验证保留；未在 DSH Desktop 0.4.0-rc.1、POSIX/macOS 或移动端复验。
+
 ## [0.2.1] — 2026-12-21
 
 文档与发布展示修复，**没有功能变化**，代码和运行时行为与 0.2.0 相同。

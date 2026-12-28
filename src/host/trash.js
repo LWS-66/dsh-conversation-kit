@@ -118,6 +118,22 @@ export function createTrashManager({ ctx, config, home, logger }) {
     }
   }
 
+  /**
+   * Read the main directory of one Workspace. DSH 0.3 exposes it as
+   * `workspace.path`; DSH 0.4 replaces that field with the Workspace's default
+   * environment and reads its main directory from the environment store.
+   */
+  function workspaceDirectory(workspace) {
+    if (typeof workspace.path === 'string') return workspace.path
+    if (typeof workspace.defaultEnvironmentId !== 'string') return ''
+    try {
+      return String(registry.environments?.mainDirectory?.(workspace.defaultEnvironmentId) ?? '')
+    } catch (error) {
+      warn(`could not read the main directory of workspace ${workspace.id}`, error)
+      return ''
+    }
+  }
+
   /** Snapshot the workspace membership and order that a restore must rebuild. */
   function snapshotWorkspace(sessionId) {
     for (const workspace of registry.list()) {
@@ -125,7 +141,7 @@ export function createTrashManager({ ctx, config, home, logger }) {
       return {
         id: String(workspace.id),
         title: String(workspace.title ?? ''),
-        path: String(workspace.path ?? ''),
+        path: workspaceDirectory(workspace),
         sessionIds: [...workspace.sessionIds],
       }
     }

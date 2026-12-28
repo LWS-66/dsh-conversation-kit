@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
 import {
   EDIT_MARKER_PREFIX, entryNameFor, isInside, isSessionFileName, isValidEntryName, isValidSessionId,
   kitPaths, manifestSessionDir, safeRelativeDir, validateManifest,
@@ -67,4 +68,11 @@ test('manifest validation rejects malformed or escaping data', () => {
   assert.equal(safeRelativeDir('C:\\abs'), undefined)
   assert.equal(manifestSessionDir(resolve('home', 'sessions'), base), resolve('home', 'sessions', 'encoded-dir', 'session-a'))
   assert.match(entryNameFor('session-a', Date.UTC(2026, 11, 20), 'abcd'), /^20261220T000000000Z-session-a-abcd$/)
+})
+
+test('inline editor width does not rely on transcript width variables removed in DSH 0.4', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  assert.equal(source.includes('--dsh-chat-content-width'), false)
+  assert.equal(source.includes('--dsh-composer-card-max-width'), false)
+  assert.match(source, /\.ck-inline-box\{[^}]*width:78%;/)
 })
